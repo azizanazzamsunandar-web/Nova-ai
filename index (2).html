@@ -1,0 +1,1460 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NovaAI — Asisten AI Pribadi</title>
+  <style>
+    :root {
+      --bg:#f8fafc; --surface:#ffffff; --surface-2:#f1f5f9; --surface-hover:#e2e8f0; --border:#e2e8f0;
+      --text:#0f172a; --text-muted:#64748b; --text-soft:#94a3b8;
+      --primary:#4f46e5; --primary-hover:#4338ca; --primary-soft:rgba(79,70,229,.1); --primary-text:#4f46e5;
+      --danger:#e11d48; --success:#10b981; --backdrop:rgba(0,0,0,.45); --code-bg:#0f172a; --code-head:#1e293b;
+    }
+    html[data-theme="dark"] {
+      --bg:#0b0f19; --surface:#111625; --surface-2:#13192b; --surface-hover:#1e293b; --border:rgba(51,65,85,.7);
+      --text:#f1f5f9; --text-muted:#94a3b8; --text-soft:#64748b;
+      --primary:#6366f1; --primary-hover:#4f46e5; --primary-soft:rgba(99,102,241,.16); --primary-text:#a5b4fc;
+      --danger:#fb7185; --success:#34d399; --backdrop:rgba(0,0,0,.6); --code-bg:#090d16; --code-head:#161d2f;
+    }
+    * { box-sizing:border-box; margin:0; padding:0; }
+    html, body { height:100%; height:100dvh; font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--text); overflow:hidden; -webkit-font-smoothing:antialiased; }
+    button, input, textarea, select { font:inherit; color:inherit; background:none; border:none; outline:none; }
+    button { cursor:pointer; }
+    select option { background:var(--surface); color:var(--text); }
+    svg { display:block; flex-shrink:0; }
+    .app { display:flex; height:100%; width:100%; position:relative; }
+    .backdrop { position:fixed; inset:0; background:var(--backdrop); z-index:30; display:none; }
+    .backdrop.open { display:block; }
+
+    /* Sidebar */
+    .sidebar { width:276px; flex-shrink:0; background:var(--surface); border-right:1px solid var(--border); display:flex; flex-direction:column; height:100%; z-index:40; transition:transform .2s ease; }
+    @media (max-width:960px) {
+      .sidebar { position:fixed; top:0; bottom:0; left:0; transform:translateX(-100%); }
+      .sidebar.open { transform:translateX(0); }
+    }
+    .sidebar-head { display:flex; align-items:center; justify-content:space-between; padding:14px 16px; border-bottom:1px solid var(--border); }
+    .brand { display:flex; align-items:center; gap:10px; }
+    .brand-icon { width:34px; height:34px; border-radius:10px; background:linear-gradient(135deg,#6366f1,#8b5cf6,#d946ef); display:flex; align-items:center; justify-content:center; color:#fff; box-shadow:0 4px 12px rgba(99,102,241,.3); }
+    .brand-name { font-weight:700; font-size:15px; line-height:1.1; }
+    .brand-sub { font-size:11px; color:var(--text-muted); margin-top:2px; }
+    .icon-btn { width:34px; height:34px; border-radius:9px; display:inline-flex; align-items:center; justify-content:center; color:var(--text-muted); transition:background .15s,color .15s; flex-shrink:0; }
+    .icon-btn:hover { background:var(--surface-hover); color:var(--text); }
+    .mobile-only { display:none; }
+    @media (max-width:960px) { .mobile-only { display:inline-flex; } }
+    .sidebar-actions { padding:12px; }
+    .btn-primary { width:100%; display:flex; align-items:center; justify-content:center; gap:8px; padding:10px 14px; border-radius:12px; background:var(--primary); color:#fff; font-size:13px; font-weight:600; transition:background .15s; }
+    .btn-primary:hover { background:var(--primary-hover); }
+    .btn-primary:disabled { opacity:.5; cursor:not-allowed; }
+    .search-wrap { padding:0 12px 10px; position:relative; }
+    .search-wrap svg { position:absolute; left:22px; top:50%; transform:translateY(-65%); color:var(--text-soft); pointer-events:none; }
+    .search-input { width:100%; padding:8px 12px 8px 34px; border-radius:9px; background:var(--surface-2); border:1px solid transparent; font-size:12px; }
+    .search-input:focus { border-color:var(--primary); }
+    .history-list { flex:1; overflow-y:auto; padding:4px 10px 12px; display:flex; flex-direction:column; gap:3px; }
+    .history-empty { text-align:center; color:var(--text-soft); font-size:12px; padding:24px 8px; }
+    .history-item { display:flex; align-items:center; justify-content:space-between; gap:6px; padding:8px 10px; border-radius:10px; cursor:pointer; color:var(--text-muted); font-size:12.5px; font-weight:500; transition:background .15s,color .15s; }
+    .history-item:hover { background:var(--surface-hover); color:var(--text); }
+    .history-item.active { background:var(--primary-soft); color:var(--primary-text); }
+    .history-item-left { display:flex; align-items:center; gap:8px; min-width:0; flex:1; }
+    .history-title { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .del-btn { padding:4px; border-radius:6px; color:var(--text-soft); opacity:.7; }
+    .del-btn:hover { color:var(--danger); background:rgba(225,29,72,.12); opacity:1; }
+    .sidebar-foot { border-top:1px solid var(--border); padding:10px 12px; display:flex; flex-direction:column; gap:6px; }
+    .foot-btn { width:100%; display:flex; align-items:center; gap:8px; padding:8px 10px; border-radius:10px; font-size:12.5px; font-weight:500; color:var(--text); }
+    .foot-btn:hover { background:var(--surface-hover); }
+    .foot-links { display:flex; justify-content:space-between; padding:4px 6px 0; font-size:11px; color:var(--text-muted); }
+    .foot-links button:hover { color:var(--text); }
+
+    /* Main */
+    .main { flex:1; display:flex; flex-direction:column; min-width:0; height:100%; }
+    .topbar { height:56px; flex-shrink:0; padding:0 14px; border-bottom:1px solid var(--border); background:var(--bg); display:flex; align-items:center; justify-content:space-between; gap:10px; }
+    .topbar-left { display:flex; align-items:center; gap:8px; min-width:0; }
+    .chat-title { font-size:14px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .topbar-right { display:flex; align-items:center; gap:8px; flex-shrink:0; }
+    .select-mode { padding:6px 10px; border-radius:9px; background:var(--surface-2); border:1px solid var(--border); font-size:12px; font-weight:500; cursor:pointer; }
+    @media (max-width:480px) {
+      .topbar { padding:0 8px; gap:6px; }
+      .topbar-right { gap:4px; }
+      .select-mode { max-width:120px; padding:6px; }
+    }
+    .chat-scroll { flex:1; overflow-y:auto; padding:20px 14px; }
+    .chat-inner { max-width:780px; margin:0 auto; width:100%; }
+    .welcome { text-align:center; padding:96px 12px 24px; display:flex; flex-direction:column; align-items:center; }
+    .welcome-icon { width:56px; height:56px; border-radius:16px; background:linear-gradient(135deg,#6366f1,#8b5cf6,#d946ef); display:flex; align-items:center; justify-content:center; color:#fff; margin-bottom:18px; box-shadow:0 10px 28px rgba(99,102,241,.28); }
+    .welcome h2 { font-size:24px; font-weight:700; letter-spacing:-.02em; }
+    .welcome p { font-size:13.5px; color:var(--text-muted); margin-top:8px; max-width:440px; line-height:1.55; }
+
+    /* Messages */
+    .messages { display:none; flex-direction:column; gap:18px; }
+    .messages.show { display:flex; }
+    .msg-user-row { display:flex; justify-content:flex-end; }
+    .msg-user { max-width:82%; padding:10px 15px; border-radius:16px 16px 4px 16px; background:var(--primary); color:#fff; font-size:13.5px; line-height:1.55; white-space:pre-wrap; word-break:break-word; }
+    .msg-ai-row { display:flex; align-items:flex-start; gap:12px; }
+    .ai-avatar { width:30px; height:30px; border-radius:9px; background:linear-gradient(135deg,#6366f1,#8b5cf6,#d946ef); display:flex; align-items:center; justify-content:center; color:#fff; flex-shrink:0; margin-top:2px; }
+    .msg-ai-body { flex:1; min-width:0; }
+    .msg-content { font-size:13.5px; line-height:1.65; word-break:break-word; }
+    .msg-content p { margin-bottom:8px; }
+    .msg-content p:last-child { margin-bottom:0; }
+    .msg-content ul, .msg-content ol { margin:6px 0 10px 20px; }
+    .msg-content li { margin-bottom:4px; }
+    .msg-content code.inline-code { background:var(--primary-soft); color:var(--primary-text); padding:2px 5px; border-radius:5px; font-size:12px; font-family:ui-monospace,SFMono-Regular,Menlo,monospace; }
+    .code-box { margin:10px 0; border-radius:12px; overflow:hidden; border:1px solid var(--border); background:var(--code-bg); color:#e2e8f0; }
+    .code-head { display:flex; justify-content:space-between; align-items:center; padding:6px 12px; background:var(--code-head); font-size:11px; color:#cbd5e1; text-transform:uppercase; font-family:ui-monospace,monospace; }
+    .code-head button { font-size:11px; color:#cbd5e1; padding:2px 6px; border-radius:5px; }
+    .code-head button:hover { background:rgba(255,255,255,.1); color:#fff; }
+    .code-head-actions { display:flex; align-items:center; gap:6px; }
+    .code-head .run-btn { background:rgba(99,102,241,.25); color:#c7d2fe; border:1px solid rgba(129,140,248,.35); font-weight:600; }
+    .code-head .run-btn:hover { background:#6366f1; color:#fff; }
+    .code-box pre { padding:12px; overflow-x:auto; font-size:12px; line-height:1.55; font-family:ui-monospace,SFMono-Regular,Menlo,monospace; }
+    .msg-actions { display:flex; align-items:center; gap:6px; margin-top:8px; }
+    .act-btn { display:inline-flex; align-items:center; gap:4px; padding:4px 8px; border-radius:7px; font-size:11px; color:var(--text-muted); }
+    .act-btn:hover { background:var(--surface-hover); color:var(--text); }
+    .act-btn.liked { color:var(--success); background:rgba(16,185,129,.12); }
+    .dots { display:inline-flex; gap:5px; padding-top:8px; }
+    .dot { width:7px; height:7px; border-radius:50%; background:var(--primary); animation:bounce 1.2s infinite ease-in-out; }
+    .dot:nth-child(2) { animation-delay:.2s; }
+    .dot:nth-child(3) { animation-delay:.4s; }
+    @keyframes bounce { 0%,80%,100% { transform:scale(.6); opacity:.4; } 40% { transform:scale(1); opacity:1; } }
+
+    /* Composer */
+    .composer-wrap { flex-shrink:0; border-top:1px solid var(--border); background:var(--bg); padding:10px 14px max(18px,env(safe-area-inset-bottom)); }
+    .composer-inner { max-width:780px; margin:0 auto; }
+    .composer { display:flex; align-items:flex-end; gap:8px; background:var(--surface-2); border:1px solid var(--border); border-radius:16px; padding:6px 8px; }
+    .composer:focus-within { border-color:var(--primary); }
+    .composer textarea { flex:1; min-width:0; resize:none; max-height:130px; padding:8px 4px; font-size:13.5px; line-height:1.5; }
+    .composer textarea::placeholder { color:var(--text-soft); }
+    .send-btn { width:36px; height:36px; border-radius:11px; background:var(--primary); color:#fff; display:inline-flex; align-items:center; justify-content:center; flex-shrink:0; }
+    .send-btn:disabled { opacity:.45; cursor:not-allowed; }
+    .composer-meta { display:flex; justify-content:space-between; font-size:11px; color:var(--text-soft); padding:5px 4px 0; }
+
+    /* Modal */
+    .modal-bg { position:fixed; inset:0; background:var(--backdrop); z-index:50; display:none; align-items:center; justify-content:center; padding:16px; }
+    .modal-bg.open { display:flex; }
+    .modal { width:100%; max-width:620px; max-height:84vh; background:var(--surface); border:1px solid var(--border); border-radius:16px; display:flex; flex-direction:column; overflow:hidden; box-shadow:0 20px 50px rgba(0,0,0,.35); }
+    .modal.small { max-width:400px; padding:20px; overflow-y:auto; }
+    .modal > * { flex-shrink:0; }
+    .modal-head { display:flex; justify-content:space-between; align-items:center; padding:14px 18px; border-bottom:1px solid var(--border); }
+    .modal-head h3 { font-size:15px; font-weight:600; }
+    .modal-tabs { display:flex; gap:8px; overflow-x:auto; padding:10px 18px; border-bottom:1px solid var(--border); }
+    .tab-btn { padding:6px 12px; border-radius:999px; font-size:12px; font-weight:500; white-space:nowrap; background:var(--surface-2); color:var(--text-muted); }
+    .tab-btn.active { background:var(--primary); color:#fff; }
+    .modal > .modal-grid { flex:1; min-height:0; padding:16px 18px; overflow-y:auto; display:grid; grid-template-columns:repeat(2,1fr); gap:10px; }
+    @media (max-width:560px) { .modal > .modal-grid { grid-template-columns:1fr; } }
+    .tpl-card { text-align:left; padding:12px; border-radius:12px; border:1px solid var(--border); background:var(--surface-2); }
+    .tpl-card:hover { border-color:var(--primary); }
+    .tpl-cat { font-size:10px; font-weight:700; text-transform:uppercase; color:var(--primary-text); margin-bottom:4px; }
+    .tpl-title { font-size:13px; font-weight:600; }
+    .tpl-prompt { font-size:11.5px; color:var(--text-muted); margin-top:4px; line-height:1.4; }
+    .modal-actions { display:flex; justify-content:flex-end; gap:8px; margin-top:16px; }
+    .btn-ghost { padding:8px 14px; border-radius:10px; font-size:12.5px; font-weight:500; color:var(--text-muted); }
+    .btn-ghost:hover { background:var(--surface-hover); color:var(--text); }
+    .btn-danger { padding:8px 14px; border-radius:10px; font-size:12.5px; font-weight:600; background:#e11d48; color:#fff; }
+    .preview-frame { width:100%; height:440px; max-height:70vh; border:none; background:#0f172a; display:block; }
+    .api-btn { display:inline-flex; align-items:center; gap:5px; padding:6px 10px; border-radius:9px; background:var(--surface-2); border:1px solid var(--border); font-size:11.5px; font-weight:600; color:var(--text-muted); transition:border-color .15s,color .15s; }
+    .api-btn:hover { border-color:var(--primary); color:var(--text); }
+    .api-btn.connected { color:var(--success); border-color:rgba(16,185,129,.35); background:rgba(16,185,129,.1); }
+    .field { margin-bottom:12px; text-align:left; }
+    .field label { display:block; font-size:11.5px; font-weight:600; color:var(--text-muted); margin-bottom:5px; }
+    .field input, .field select, .field textarea { width:100%; padding:9px 11px; border-radius:10px; background:var(--surface-2); border:1px solid var(--border); font-size:12.5px; color:var(--text); }
+    .field input:focus, .field select:focus, .field textarea:focus { border-color:var(--primary); }
+    .note-box { font-size:11.5px; line-height:1.5; color:var(--text-muted); background:var(--primary-soft); border:1px solid rgba(99,102,241,.25); border-radius:10px; padding:9px 11px; margin-top:8px; }
+    .media-tabs { display:flex; gap:8px; margin-bottom:14px; }
+    .media-panel { display:none; }
+    .media-panel.active { display:block; }
+    .media-canvas { width:100%; height:auto; aspect-ratio:16/9; border-radius:12px; background:#0f172a; border:1px solid var(--border); display:block; margin-bottom:12px; }
+    .btn-row { display:flex; gap:8px; flex-wrap:wrap; margin-top:8px; }
+    .btn-secondary { flex:1; min-width:120px; padding:9px 12px; border-radius:10px; background:var(--surface-2); border:1px solid var(--border); color:var(--text); font-size:12.5px; font-weight:600; text-align:center; }
+    .btn-secondary:hover { border-color:var(--primary); }
+    .toast { position:fixed; bottom:76px; left:50%; transform:translateX(-50%); background:var(--text); color:var(--bg); padding:8px 16px; border-radius:999px; font-size:12px; font-weight:500; opacity:0; pointer-events:none; transition:opacity .2s; z-index:60; box-shadow:0 8px 20px rgba(0,0,0,.25); white-space:nowrap; }
+    .toast.show { opacity:1; }
+    .msg-content h3, .msg-content h4, .msg-content h5 { margin:12px 0 6px; line-height:1.35; }
+    .msg-content h3 { font-size:16px; } .msg-content h4 { font-size:14.5px; } .msg-content h5 { font-size:13.5px; }
+    .table-wrap { overflow-x:auto; margin:8px 0 10px; }
+    .table-wrap table { border-collapse:collapse; font-size:12.5px; min-width:100%; }
+    .table-wrap th, .table-wrap td { border:1px solid var(--border); padding:6px 10px; text-align:left; vertical-align:top; }
+    .table-wrap th { background:var(--surface-2); }
+    .attach-list { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:6px; }
+    .attach-list:empty { display:none; }
+    .chip { display:inline-flex; align-items:center; gap:6px; max-width:100%; padding:4px 10px; border-radius:999px; background:var(--surface-2); border:1px solid var(--border); font-size:11.5px; color:var(--text); }
+    .chip span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:180px; }
+    .msg-user-col { display:flex; flex-direction:column; align-items:flex-end; gap:4px; }
+    .msg-user-col .msg-user { max-width:82%; }
+    .msg-user-col .attach-list { justify-content:flex-end; margin:0; }
+    .icon-btn.on { background:var(--primary-soft); color:var(--primary-text); }
+    .sources { margin-top:8px; display:flex; flex-wrap:wrap; gap:6px; }
+    .sources a { font-size:11px; color:var(--primary-text); border:1px solid var(--border); border-radius:999px; padding:3px 9px; text-decoration:none; }
+    .suggest-frame { width:100%; height:60px; border:none; margin-top:6px; }
+    .hidden { display:none !important; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div id="sidebarBackdrop" class="backdrop"></div>
+
+    <aside id="sidebar" class="sidebar">
+      <div class="sidebar-head">
+        <div class="brand">
+          <div class="brand-icon">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.8a2 2 0 0 0 1.3 1.3L21 12l-5.8 1.9a2 2 0 0 0-1.3 1.3L12 21l-1.9-5.8a2 2 0 0 0-1.3-1.3L3 12l5.8-1.9a2 2 0 0 0 1.3-1.3L12 3z"/></svg>
+          </div>
+          <div>
+            <div class="brand-name">NovaAI</div>
+            <div class="brand-sub">Asisten Cerdas · Demo</div>
+          </div>
+        </div>
+        <button id="closeSidebarBtn" class="icon-btn mobile-only" title="Tutup menu">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <div class="sidebar-actions">
+        <button id="newChatBtn" class="btn-primary">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 5v14M5 12h14"/></svg>
+          Obrolan Baru
+        </button>
+      </div>
+
+      <div class="search-wrap">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
+        <input id="searchHistory" class="search-input" type="text" placeholder="Cari riwayat..." />
+      </div>
+
+      <div id="historyList" class="history-list"></div>
+
+      <div class="sidebar-foot">
+        <button id="openStudioBtn" class="foot-btn">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#8b5cf6" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/></svg>
+          Galeri Template Prompt
+        </button>
+        <button id="openMediaBtn" class="foot-btn">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2"><rect x="2" y="5" width="14" height="14" rx="2"/><polygon points="22 7 16 12 22 17 22 7"/></svg>
+          Studio Audio &amp; Video
+        </button>
+        <div class="foot-links">
+          <button id="clearAllBtn">Hapus semua</button>
+          <button id="infoBtn">Tentang demo</button>
+        </div>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button id="openSidebarBtn" class="icon-btn mobile-only" title="Buka menu">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+          </button>
+          <h1 id="chatTitle" class="chat-title">Obrolan Baru</h1>
+        </div>
+        <div class="topbar-right">
+          <select id="personaSelect" class="select-mode">
+            <option value="santai">Mode: Santai</option>
+            <option value="profesional">Mode: Profesional</option>
+            <option value="kreatif">Mode: Kreatif</option>
+            <option value="kode">Mode: Programmer</option>
+          </select>
+          <button id="openApiBtn" class="api-btn" title="Hubungkan API AI untuk pengetahuan & game bebas">
+            <span style="width:7px;height:7px;border-radius:50%;background:currentColor;display:inline-block;"></span>
+            <span id="apiLabel">Lokal</span>
+          </button>
+          <button id="themeToggle" class="icon-btn" title="Ganti tema">
+            <svg id="iconSun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+            <svg id="iconMoon" class="hidden" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+          </button>
+        </div>
+      </header>
+
+      <div id="chatScroll" class="chat-scroll">
+        <div class="chat-inner">
+          <div id="welcomeView" class="welcome">
+            <div class="welcome-icon">
+              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.8a2 2 0 0 0 1.3 1.3L21 12l-5.8 1.9a2 2 0 0 0-1.3 1.3L12 21l-1.9-5.8a2 2 0 0 0-1.3-1.3L3 12l5.8-1.9a2 2 0 0 0 1.3-1.3L12 3z"/></svg>
+            </div>
+            <h2>Halo, mau bikin apa hari ini?</h2>
+            <p>Ketik apa saja untuk mulai—kode game, aplikasi web, ide, tulisan, atau pertanyaan bebas.</p>
+          </div>
+          <div id="messagesList" class="messages"></div>
+        </div>
+      </div>
+
+      <div class="composer-wrap">
+        <div class="composer-inner">
+          <div id="attachList" class="attach-list"></div>
+          <input id="fileInput" type="file" multiple accept="image/png,image/jpeg,image/webp,application/pdf,.txt,.md,.csv,.json,.js,.py,.html,.css" class="hidden" />
+          <form id="composerForm" class="composer" onsubmit="return false;">
+            <button type="button" id="quickTemplateBtn" class="icon-btn" title="Pilih template prompt">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l1.9 5.8a2 2 0 0 0 1.3 1.3L21 12l-5.8 1.9a2 2 0 0 0-1.3 1.3L12 21l-1.9-5.8a2 2 0 0 0-1.3-1.3L3 12l5.8-1.9a2 2 0 0 0 1.3-1.3L12 3z"/></svg>
+            </button>
+            <button type="button" id="attachBtn" class="icon-btn" title="Lampirkan foto atau file">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.4 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
+            </button>
+            <button type="button" id="webBtn" class="icon-btn" title="Cari di internet" aria-pressed="false">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15 15 0 0 1 0 20M12 2a15 15 0 0 0 0 20"/></svg>
+            </button>
+            <textarea id="promptInput" rows="1" placeholder="Tulis pesan untuk NovaAI..."></textarea>
+            <button type="button" id="sendBtn" class="send-btn" title="Kirim pesan">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4 20-7z"/></svg>
+            </button>
+          </form>
+          <div class="composer-meta">
+            <span>Enter untuk kirim · Shift+Enter baris baru</span>
+            <span id="charCount">0 karakter</span>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <div id="studioModal" class="modal-bg">
+    <div class="modal">
+      <div class="modal-head">
+        <h3>Galeri Template Prompt</h3>
+        <button id="closeStudioBtn" class="icon-btn">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div id="templateTabs" class="modal-tabs"></div>
+      <div id="templateCards" class="modal-grid"></div>
+    </div>
+  </div>
+
+  <div id="previewModal" class="modal-bg">
+    <div class="modal" style="max-width:680px;">
+      <div class="modal-head">
+        <h3>Preview Kode / Game</h3>
+        <button id="closePreviewBtn" class="icon-btn" title="Tutup preview">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <iframe id="previewFrame" class="preview-frame" sandbox="allow-scripts allow-forms"></iframe>
+    </div>
+  </div>
+
+  <div id="apiModal" class="modal-bg">
+    <div class="modal small" style="max-width:440px;">
+      <div class="modal-head" style="padding:0 0 12px;margin-bottom:14px;">
+        <h3>Pengaturan Otak AI</h3>
+        <button id="closeApiBtn" class="icon-btn" title="Tutup">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div class="field">
+        <label for="aiProvider">Sumber Jawaban AI</label>
+        <select id="aiProvider">
+          <option value="local">Mode Lokal (Gratis, tanpa API key)</option>
+          <option value="gemini">Gemini API (Pengetahuan Luas & Game Bebas)</option>
+        </select>
+      </div>
+      <div id="geminiFields" class="hidden">
+        <div class="field">
+          <label for="geminiKey">Gemini API Key</label>
+          <input id="geminiKey" type="password" placeholder="Tempel API key..." autocomplete="off" />
+        </div>
+        <div class="field">
+          <label for="geminiModel">Model</label>
+          <select id="geminiModel">
+            <option value="gemini-3.8-flash">gemini-3.8-flash (Direkomendasikan)</option>
+            <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite (Ringan)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="systemPrompt">Instruksi AI (System Prompt)</label>
+          <textarea id="systemPrompt" rows="3"></textarea>
+        </div>
+        <div class="note-box">
+          <strong>Keamanan:</strong> Key disimpan hanya di browser perangkat ini (<code>localStorage</code>). Jangan pernah menulis API key langsung di dalam file <code>index.html</code> publik di GitHub karena bisa dilihat orang lain.
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button id="clearKeyBtn" class="btn-ghost" type="button">Hapus Key</button>
+        <button id="saveApiBtn" class="btn-primary" type="button" style="width:auto;padding:8px 18px;">Simpan</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="mediaModal" class="modal-bg">
+    <div class="modal" style="max-width:520px;padding:18px;overflow-y:auto;">
+      <div class="modal-head" style="padding:0 0 12px;margin-bottom:12px;">
+        <h3>Studio Audio &amp; Video</h3>
+        <button id="closeMediaBtn" class="icon-btn" title="Tutup">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div class="media-tabs">
+        <button type="button" class="tab-btn active" data-mtab="video">Buat Video (MP4/WebM)</button>
+        <button type="button" class="tab-btn" data-mtab="audio">Buat Audio &amp; Suara</button>
+      </div>
+
+      <div id="panelVideo" class="media-panel active">
+        <canvas id="videoCanvas" width="640" height="360" class="media-canvas"></canvas>
+        <div class="field">
+          <label for="vidTitle">Judul Teks Video</label>
+          <input id="vidTitle" type="text" value="NovaAI Studio" placeholder="Tulis judul..." />
+        </div>
+        <div class="field">
+          <label for="vidSub">Subjudul</label>
+          <input id="vidSub" type="text" value="Video animasi dibuat langsung di browser" placeholder="Tulis subjudul..." />
+        </div>
+        <div class="field">
+          <label for="vidStyle">Gaya Animasi</label>
+          <select id="vidStyle">
+            <option value="particles">Partikel Neon</option>
+            <option value="wave">Gelombang Gradasi</option>
+            <option value="retro">Grid Retro</option>
+          </select>
+        </div>
+        <div class="btn-row">
+          <button type="button" id="recordVidBtn" class="btn-primary" style="flex:1;">Rekam &amp; Download (5 dtk)</button>
+        </div>
+        <div id="vidStatus" style="font-size:11.5px;color:var(--text-muted);margin-top:8px;text-align:center;"></div>
+      </div>
+
+      <div id="panelAudio" class="media-panel">
+        <div class="field">
+          <label for="ttsText">Ubah Teks Jadi Suara (Bicara)</label>
+          <textarea id="ttsText" rows="2" placeholder="Ketik kalimat untuk dibacakan...">Halo! Selamat datang di NovaAI Studio.</textarea>
+          <div class="btn-row">
+            <button type="button" id="speakBtn" class="btn-primary" style="flex:1;">Putar Suara</button>
+            <button type="button" id="stopSpeakBtn" class="btn-secondary">Stop</button>
+          </div>
+        </div>
+        <hr style="border:none;border-top:1px solid var(--border);margin:14px 0;">
+        <div class="field">
+          <label for="musicMood">Generator Musik / Melodi Lokal (Download .WAV)</label>
+          <select id="musicMood">
+            <option value="chill">Santai / Lo-Fi</option>
+            <option value="happy">Ceria / Upbeat</option>
+            <option value="retro">Retro Game 8-bit</option>
+            <option value="epic">Dramatis / Sinematik</option>
+          </select>
+          <div class="btn-row">
+            <button type="button" id="playMusicBtn" class="btn-secondary">Putar Melodi</button>
+            <button type="button" id="dlMusicBtn" class="btn-primary" style="flex:1;">Download Audio (.wav)</button>
+          </div>
+        </div>
+        <div class="note-box">
+          Catatan: Fitur ini berjalan 100% lokal di browser tanpa API berbayar. Untuk membuat lagu vokal atau video AI fotorealistis (seperti MP3/MP4 generatif), dibutuhkan server backend / API media eksternal.
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="infoModal" class="modal-bg">
+    <div class="modal small">
+      <h3 style="font-size:15px;font-weight:600;margin-bottom:8px;">Tentang NovaAI Demo</h3>
+      <p style="font-size:13px;color:var(--text-muted);line-height:1.55;margin-bottom:10px;">Ini adalah aplikasi web AI mandiri tanpa dependensi eksternal sehingga tetap tampil rapi baik di GitHub Pages maupun offline.</p>
+      <p style="font-size:12px;color:var(--text-soft);line-height:1.5;">Semua riwayat obrolan disimpan lokal di browser kamu.</p>
+      <div class="modal-actions">
+        <button id="okInfoBtn" class="btn-primary" style="width:auto;padding:8px 18px;">Mengerti</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="confirmModal" class="modal-bg">
+    <div class="modal small">
+      <h3 style="font-size:15px;font-weight:600;margin-bottom:6px;">Hapus semua obrolan?</h3>
+      <p style="font-size:12.5px;color:var(--text-muted);line-height:1.5;">Riwayat yang tersimpan di browser akan dihapus permanen.</p>
+      <div class="modal-actions">
+        <button id="cancelConfirmBtn" class="btn-ghost">Batal</button>
+        <button id="doConfirmBtn" class="btn-danger">Hapus</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    const STORAGE_KEY = 'nova_ai_chats_v1';
+    const THEME_KEY = 'nova_ai_theme_v1';
+    const API_KEY_STORE = 'nova_ai_config_v1';
+    const DEFAULT_MODEL = 'gemini-3.8-flash';
+    const MODELS = [DEFAULT_MODEL, 'gemini-3.5-flash-lite'];
+    const DEFAULT_SYS_PROMPT = 'Kamu adalah NovaAI, asisten AI cerdas berbahasa Indonesia yang serba bisa. Jawab jelas, ramah, dan akurat untuk pertanyaan pengetahuan apa pun. Jika pengguna meminta membuat game atau aplikasi web, selalu berikan SATU blok kode ```html ... ``` yang lengkap, mandiri, responsif di HP/PC (mendukung sentuh & keyboard), siap dimainkan langsung tanpa dependensi eksternal.';
+
+    const TEMPLATES = [
+      { cat: 'Game', title: 'Game Snake', prompt: 'Buatin kode game snake HTML yang bisa langsung dimainkan' },
+      { cat: 'Game', title: 'Game Tic-Tac-Toe', prompt: 'Buatin game tic tac toe HTML' },
+      { cat: 'Game', title: 'Game Tebak Angka', prompt: 'Buatin game tebak angka HTML' },
+      { cat: 'Game', title: 'Game Tangkap Bola', prompt: 'Buatin game tangkap bola HTML' },
+      { cat: 'Coding', title: 'Kalkulator Web', prompt: 'Buatin kode kalkulator HTML' },
+      { cat: 'Coding', title: 'To-Do List', prompt: 'Buatin aplikasi to do list HTML' },
+      { cat: 'Coding', title: 'Form Login Modern', prompt: 'Buatin halaman login HTML' },
+      { cat: 'Coding', title: 'Script Python', prompt: 'Buatin contoh kode Python untuk pemula' },
+      { cat: 'Coding', title: 'Tombol Dark Mode', prompt: 'Kasih contoh kode HTML + JS sederhana untuk toggle dark mode.' },
+      { cat: 'Ide', title: 'Ide Game Indie', prompt: 'Kasih ide game seru untuk dibuat pemula' },
+      { cat: 'Ide', title: 'Ide Bisnis Modal Kecil', prompt: 'Kasih 5 ide bisnis sampingan online modal kecil untuk pemula.' },
+      { cat: 'Ide', title: 'Nama Brand Kreatif', prompt: 'Rekomendasiin 8 nama brand keren untuk kedai kopi kekinian.' },
+      { cat: 'Ide', title: 'Konten Viral 30 Detik', prompt: 'Buatin hook dan alur konten video 30 detik tentang tips hemat anak kos.' },
+      { cat: 'Menulis', title: 'Email Follow-Up', prompt: 'Buatin email sopan untuk follow-up hasil interview kerja minggu lalu.' },
+      { cat: 'Menulis', title: 'Caption Instagram', prompt: 'Tulisin 3 caption Instagram santai tapi estetik untuk foto kopi sore.' },
+      { cat: 'Menulis', title: 'Cerita Pendek', prompt: 'Buatin cerita pendek bertema petualangan' },
+      { cat: 'Produktivitas', title: 'Jadwal Harian', prompt: 'Susunin jadwal harian yang seimbang antara kerja, istirahat, dan olahraga.' }
+    ];
+
+    let state = {
+      chats: [],
+      activeChatId: null,
+      persona: 'santai',
+      isGenerating: false,
+      activeTemplateCat: 'Semua',
+      pendingConfirmAction: null,
+      apiConfig: { provider: 'local', key: '', model: DEFAULT_MODEL, sysPrompt: DEFAULT_SYS_PROMPT }
+    };
+    let typingTimer = null;
+    // Isi file hanya disimpan di memori (tidak di localStorage, supaya tidak penuh)
+    const fileStore = new Map();
+    let pendingFiles = [];
+    let webSearch = false;
+    const MAX_TOTAL_BYTES = 10 * 1024 * 1024;
+
+    function loadStorage(key, fallback) {
+      try {
+        const raw = localStorage.getItem(key);
+        return raw ? JSON.parse(raw) : fallback;
+      } catch { return fallback; }
+    }
+    function saveStorage(key, val) {
+      try { localStorage.setItem(key, JSON.stringify(val)); } catch {}
+    }
+
+    const ids = ['sidebar','sidebarBackdrop','openSidebarBtn','closeSidebarBtn','newChatBtn','searchHistory','historyList','clearAllBtn','openStudioBtn','quickTemplateBtn','studioModal','closeStudioBtn','templateTabs','templateCards','infoBtn','previewModal','closePreviewBtn','previewFrame','openApiBtn','apiLabel','apiModal','closeApiBtn','aiProvider','geminiFields','geminiKey','geminiModel','systemPrompt','clearKeyBtn','saveApiBtn','infoModal','okInfoBtn','confirmModal','cancelConfirmBtn','doConfirmBtn','chatTitle','personaSelect','themeToggle','iconSun','iconMoon','chatScroll','welcomeView','messagesList','composerForm','promptInput','sendBtn','charCount','toast','attachList','fileInput','attachBtn','webBtn'];
+    const el = Object.fromEntries(ids.map(id => [id, document.getElementById(id)]));
+
+    function showToast(msg) {
+      el.toast.textContent = msg;
+      el.toast.classList.add('show');
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => el.toast.classList.remove('show'), 2200);
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    function copyText(text) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => showToast('Disalin!')).catch(() => fallbackCopy(text));
+      } else {
+        fallbackCopy(text);
+      }
+    }
+    function fallbackCopy(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast('Disalin!');
+      } catch { showToast('Gagal menyalin'); }
+      document.body.removeChild(ta);
+    }
+
+    function formatMarkdown(raw) {
+      const codeBlocks = [];
+      let text = raw.replace(/```(\w*)\n([\s\S]*?)```/g, (_, lang, code) => {
+        const idx = codeBlocks.length;
+        codeBlocks.push({ lang: lang || 'code', code: code.replace(/\n$/, '') });
+        return `__CODE_BLOCK_${idx}__`;
+      });
+
+      text = escapeHtml(text);
+      text = text.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+      text = text.replace(/`([^`]+)`/g, '<code class="inline-code">$1</code>');
+
+      const lines = text.split('\n');
+      let html = '', inUl = false, inOl = false;
+      const closeLists = () => {
+        if (inUl) { html += '</ul>'; inUl = false; }
+        if (inOl) { html += '</ol>'; inOl = false; }
+      };
+
+      const cells = row => row.replace(/^\||\|$/g, '').split('|').map(c => c.trim());
+      for (let n = 0; n < lines.length; n++) {
+        const trimmed = lines[n].trim();
+        const next = (lines[n + 1] || '').trim();
+        const heading = trimmed.match(/^(#{1,6})\s+(.*)$/);
+        if (heading) {
+          closeLists();
+          const level = Math.min(5, Math.max(3, heading[1].length + 2));
+          html += `<h${level}>${heading[2]}</h${level}>`;
+        } else if (trimmed.startsWith('|') && /^\|?[\s:|-]*-{2,}[\s:|-]*$/.test(next)) {
+          closeLists();
+          html += '<div class="table-wrap"><table><thead><tr>' + cells(trimmed).map(c => `<th>${c}</th>`).join('') + '</tr></thead><tbody>';
+          for (n += 2; n < lines.length && lines[n].trim().startsWith('|'); n++) {
+            html += '<tr>' + cells(lines[n].trim()).map(c => `<td>${c}</td>`).join('') + '</tr>';
+          }
+          n--;
+          html += '</tbody></table></div>';
+        } else if (/^__CODE_BLOCK_(\d+)__$/.test(trimmed)) {
+          closeLists();
+          html += trimmed;
+        } else if (/^[-•]\s+/.test(trimmed)) {
+          if (inOl) { html += '</ol>'; inOl = false; }
+          if (!inUl) { html += '<ul>'; inUl = true; }
+          html += `<li>${trimmed.replace(/^[-•]\s+/, '')}</li>`;
+        } else if (/^\d+\.\s+/.test(trimmed)) {
+          if (inUl) { html += '</ul>'; inUl = false; }
+          if (!inOl) { html += '<ol>'; inOl = true; }
+          html += `<li>${trimmed.replace(/^\d+\.\s+/, '')}</li>`;
+        } else if (trimmed === '') {
+          closeLists();
+        } else {
+          closeLists();
+          html += `<p>${trimmed}</p>`;
+        }
+      }
+      closeLists();
+
+      html = html.replace(/__CODE_BLOCK_(\d+)__/g, (_, i) => {
+        const blk = codeBlocks[Number(i)];
+        const isRunnable = blk.lang.toLowerCase() === 'html' && (blk.code.includes('<!DOCTYPE') || blk.code.includes('<canvas') || blk.code.includes('<style') || blk.code.includes('<script'));
+        const runBtn = isRunnable ? `<button type="button" class="run-btn run-code-btn" data-run-code="${encodeURIComponent(blk.code)}">▶ Jalankan</button>` : '';
+        return `<div class="code-box"><div class="code-head"><span>${escapeHtml(blk.lang)}</span><div class="code-head-actions">${runBtn}<button type="button" class="copy-code-btn" data-copy-code="${encodeURIComponent(blk.code)}">Salin</button></div></div><pre><code>${escapeHtml(blk.code)}</code></pre></div>`;
+      });
+      return html;
+    }
+
+    function generateAIResponse(prompt, persona) {
+      const p = prompt.toLowerCase();
+      // Kata utuh, supaya "video" tidak dianggap "ide" dan "populer" tidak dianggap "ular"
+      const adaIde = /\bide(nya)?\b/.test(p);
+      const tone = {
+        santai: { hi: 'Siap, langsung gas!', end: 'Kalau mau diubah warnanya, fiturnya, atau bikin game lain tinggal bilang ya.' },
+        profesional: { hi: 'Baik, berikut solusi lengkap dan terstruktur untuk Anda:', end: 'Silakan sesuaikan parameter atau tampilan sesuai kebutuhan Anda.' },
+        kreatif: { hi: 'Ide seru! Ini versi yang siap dipakai dan dimodifikasi:', end: 'Mau kita bikin variasi yang lebih unik lagi?' },
+        kode: { hi: 'Oke, ini implementasi kode bersih yang siap dijalankan:', end: 'Klik tombol Jalankan pada blok HTML untuk langsung mencoba hasilnya.' }
+      }[persona] || { hi: 'Siap!', end: '' };
+
+      // 1) Hitung matematika
+      const mathMatch = prompt.replace(/x/gi, '*').match(/^\s*(?:berapa\s+)?([0-9+\-*/().\s]+)\s*\??\s*$/i);
+      if (mathMatch && /[+\-*/]/.test(mathMatch[1])) {
+        try {
+          const expr = mathMatch[1].trim();
+          const result = Function(`"use strict"; return (${expr});`)();
+          if (typeof result === 'number' && isFinite(result)) {
+            return `${tone.hi}\n\nHasil dari \`${expr}\` adalah **${result.toLocaleString('id-ID')}**.\n\n${tone.end}`;
+          }
+        } catch {}
+      }
+
+      // 2) Game siap main
+      if (p.includes('snake') || /\bular\b/.test(p)) {
+        return `${tone.hi}\n\nIni **Game Snake** lengkap dengan skor, kontrol tombol panah / sentuh HP, dan tombol restart. Klik **▶ Jalankan** di pojok kanan kode untuk langsung main!\n\n\`\`\`html\n<!DOCTYPE html>\n<html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">\n<style>\nbody{margin:0;background:#0f172a;color:#fff;font-family:sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;gap:10px}\ncanvas{background:#1e293b;border:2px solid #6366f1;border-radius:10px;max-width:92vw}\n.pad{display:grid;grid-template-columns:repeat(3,48px);gap:6px}\nbutton{padding:10px;border:none;border-radius:8px;background:#334155;color:#fff;font-size:16px;font-weight:bold;cursor:pointer}\n.re{background:#6366f1;padding:8px 18px;font-size:13px}\n</style></head><body>\n<div>Skor: <b id="sc">0</b> &nbsp; <button class="re" onclick="reset()">Ulang</button></div>\n<canvas id="c" width="300" height="300"></canvas>\n<div class="pad"><div></div><button onclick="setD(0,-1)">▲</button><div></div><button onclick="setD(-1,0)">◀</button><button onclick="setD(0,1)">▼</button><button onclick="setD(1,0)">▶</button></div>\n<script>\nconst c=document.getElementById('c'),x=c.getContext('2d'),g=15,n=20;\nlet s,f,dx,dy,lx,ly,sc,over;\nfunction reset(){s=[{x:10,y:10}];dx=lx=1;dy=ly=0;sc=0;over=false;placeF();document.getElementById('sc').textContent=sc;}\nfunction placeF(){do{f={x:Math.floor(Math.random()*n),y:Math.floor(Math.random()*n)};}while(s.some(p=>p.x===f.x&&p.y===f.y));}\nfunction setD(nx,ny){if(nx!==-lx||ny!==-ly){dx=nx;dy=ny;}}\ndocument.addEventListener('keydown',e=>{if(e.key.startsWith('Arrow'))e.preventDefault();if(e.key==='ArrowUp')setD(0,-1);if(e.key==='ArrowDown')setD(0,1);if(e.key==='ArrowLeft')setD(-1,0);if(e.key==='ArrowRight')setD(1,0);});\nfunction loop(){\n  if(!over){\n    lx=dx;ly=dy;\n    const h={x:(s[0].x+dx+n)%n,y:(s[0].y+dy+n)%n};\n    if(s.some(p=>p.x===h.x&&p.y===h.y)){over=true;}\n    else{s.unshift(h);if(h.x===f.x&&h.y===f.y){sc+=10;document.getElementById('sc').textContent=sc;placeF();}else s.pop();}\n  }\n  x.fillStyle='#1e293b';x.fillRect(0,0,300,300);\n  x.fillStyle='#f43f5e';x.fillRect(f.x*g+2,f.y*g+2,g-4,g-4);\n  s.forEach((p,i)=>{x.fillStyle=i?'#4ade80':'#22c55e';x.fillRect(p.x*g+1,p.y*g+1,g-2,g-2);});\n  if(over){x.fillStyle='rgba(0,0,0,.6)';x.fillRect(0,0,300,300);x.fillStyle='#fff';x.textAlign='center';x.font='bold 20px sans-serif';x.fillText('GAME OVER!',150,150);}\n}\nreset();setInterval(loop,130);\n<\/script></body></html>\n\`\`\`\n\n${tone.end}`;
+      }
+
+      if (p.includes('tic tac toe') || p.includes('tictactoe') || p.includes('x vs o') || /\bxo\b/.test(p)) {
+        return `${tone.hi}\n\nIni **Game Tic-Tac-Toe** (2 pemain X vs O) lengkap dengan deteksi menang dan tombol ulang. Klik **▶ Jalankan** untuk langsung main!\n\n\`\`\`html\n<!DOCTYPE html>\n<html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">\n<style>\nbody{margin:0;background:#0f172a;color:#fff;font-family:sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;gap:14px}\n.grid{display:grid;grid-template-columns:repeat(3,84px);gap:8px}\n.cell{width:84px;height:84px;border-radius:14px;border:none;background:#1e293b;color:#38bdf8;font-size:34px;font-weight:bold;cursor:pointer}\n.cell.o{color:#f472b6}\n.re{padding:8px 18px;border:none;border-radius:10px;background:#6366f1;color:#fff;font-weight:600;cursor:pointer}\n</style></head><body>\n<div id="st">Giliran: <b>X</b></div>\n<div class="grid" id="gr"></div>\n<button class="re" onclick="init()">Main Lagi</button>\n<script>\nconst wins=[[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];\nlet b,t,done;\nfunction init(){b=Array(9).fill('');t='X';done=false;render();}\nfunction render(){\n  const gr=document.getElementById('gr');gr.innerHTML='';\n  b.forEach((v,i)=>{const btn=document.createElement('button');btn.className='cell '+(v==='O'?'o':'');btn.textContent=v;btn.onclick=()=>play(i);gr.appendChild(btn);});\n  const w=wins.find(([a,c,d])=>b[a]&&b[a]===b[c]&&b[a]===b[d]);\n  if(w){done=true;document.getElementById('st').innerHTML='Pemenang: <b>'+b[w[0]]+'</b>!';}\n  else if(b.every(Boolean)){done=true;document.getElementById('st').textContent='Seri!';}\n  else document.getElementById('st').innerHTML='Giliran: <b>'+t+'</b>';\n}\nfunction play(i){if(done||b[i])return;b[i]=t;t=t==='X'?'O':'X';render();}\ninit();\n<\/script></body></html>\n\`\`\`\n\n${tone.end}`;
+      }
+
+      if (p.includes('tebak angka') || p.includes('guess')) {
+        return `${tone.hi}\n\nIni **Game Tebak Angka (1–100)** lengkap dengan petunjuk lebih besar/kecil dan hitung percobaan. Klik **▶ Jalankan**!\n\n\`\`\`html\n<!DOCTYPE html>\n<html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">\n<style>\nbody{margin:0;background:#0f172a;color:#fff;font-family:sans-serif;display:flex;align-items:center;justify-content:center;min-height:100vh}\n.card{background:#1e293b;padding:24px;border-radius:16px;text-align:center;width:290px}\ninput{width:100%;padding:10px;border-radius:10px;border:1px solid #334155;background:#0f172a;color:#fff;font-size:16px;text-align:center;box-sizing:border-box;margin:10px 0}\nbutton{width:100%;padding:10px;border:none;border-radius:10px;background:#6366f1;color:#fff;font-weight:bold;cursor:pointer;margin-top:6px}\n.re{background:#334155}\n</style></head><body>\n<div class="card">\n<h3 style="margin:0 0 6px">Tebak Angka 1–100</h3>\n<div id="msg" style="font-size:13px;color:#94a3b8">Coba tebak angka rahasianya!</div>\n<input id="inp" type="number" min="1" max="100" placeholder="Masukkan angka..." onkeydown="if(event.key==='Enter')cek()">\n<button onclick="cek()">Tebak</button>\n<button class="re" onclick="reset()">Acak Ulang</button>\n</div>\n<script>\nlet target,tries;\nfunction reset(){target=Math.floor(Math.random()*100)+1;tries=0;document.getElementById('msg').textContent='Coba tebak angka rahasianya!';document.getElementById('inp').value='';}\nfunction cek(){const v=Number(document.getElementById('inp').value);if(!v)return;tries++;if(v===target)document.getElementById('msg').textContent='Benar! Angkanya '+target+' ('+tries+'x tebak)';else document.getElementById('msg').textContent=v<target?'Terlalu kecil! Naik lagi ↑':'Terlalu besar! Turun lagi ↓';}\nreset();\n<\/script></body></html>\n\`\`\`\n\n${tone.end}`;
+      }
+
+      if (p.includes('tangkap bola') || /\b(catch|ball)\b/.test(p)) {
+        return `${tone.hi}\n\nIni **Game Tangkap Bola** (bisa pakai sentuhan/mouse di layar atau tombol panah). Klik **▶ Jalankan**!\n\n\`\`\`html\n<!DOCTYPE html>\n<html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">\n<style>\nbody{margin:0;background:#0f172a;color:#fff;font-family:sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;gap:8px}\ncanvas{background:#1e293b;border:2px solid #38bdf8;border-radius:12px;touch-action:none}\nbutton{padding:7px 16px;border:none;border-radius:8px;background:#6366f1;color:#fff;font-weight:bold;cursor:pointer}\n</style></head><body>\n<div>Skor: <b id="sc">0</b> | Nyawa: <b id="lv">3</b> &nbsp; <button onclick="reset()">Ulang</button></div>\n<canvas id="c" width="300" height="320"></canvas>\n<script>\nconst c=document.getElementById('c'),x=c.getContext('2d');\nlet px,bx,by,sp,sc,lv,over;\nfunction reset(){px=120;bx=Math.random()*260+20;by=0;sp=2.6;sc=0;lv=3;over=false;up();}\nfunction up(){document.getElementById('sc').textContent=sc;document.getElementById('lv').textContent=lv;}\nc.addEventListener('pointermove',e=>{const r=c.getBoundingClientRect();px=Math.max(0,Math.min(240,e.clientX-r.left-30));});\ndocument.addEventListener('keydown',e=>{if(e.key==='ArrowLeft')px=Math.max(0,px-24);if(e.key==='ArrowRight')px=Math.min(240,px+24);});\nfunction tick(){\n  if(!over){\n    by+=sp;\n    if(by>282&&by<302&&bx>px-8&&bx<px+68){sc++;sp=Math.min(7,sp+0.2);bx=Math.random()*260+20;by=0;up();}\n    else if(by>320){lv--;bx=Math.random()*260+20;by=0;if(lv<=0)over=true;up();}\n  }\n  x.fillStyle='#1e293b';x.fillRect(0,0,300,320);\n  x.fillStyle='#38bdf8';x.fillRect(px,290,60,12);\n  x.fillStyle='#fbbf24';x.beginPath();x.arc(bx,by,10,0,Math.PI*2);x.fill();\n  if(over){x.fillStyle='rgba(0,0,0,.6)';x.fillRect(0,0,300,320);x.fillStyle='#fff';x.textAlign='center';x.font='bold 20px sans-serif';x.fillText('SELESAI! Skor: '+sc,150,160);}\n  requestAnimationFrame(tick);\n}\nreset();tick();\n<\/script></body></html>\n\`\`\`\n\n${tone.end}`;
+      }
+
+      if (p.includes('game') && !adaIde) {
+        return `${tone.hi}\n\nGame apa yang mau dibuat? Saat ini aku bisa langsung buatin kode **playable** untuk:\n- Ketik **"game snake"** — Game Ular klasik\n- Ketik **"game tic tac toe"** — Game X vs O\n- Ketik **"game tebak angka"** — Tebak 1–100\n- Ketik **"game tangkap bola"** — Refleks tangkap bola\n\nAtau ketik **"ide game"** kalau mau cari konsep game seru dulu!`;
+      }
+
+      // 3) Aplikasi mini & kode
+      if (p.includes('kalkulator')) {
+        return `${tone.hi}\n\nIni **Kalkulator Web** modern siap pakai. Klik **▶ Jalankan** untuk langsung mencoba!\n\n\`\`\`html\n<!DOCTYPE html>\n<html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">\n<style>\nbody{margin:0;background:#0f172a;display:flex;align-items:center;justify-content:center;min-height:100vh;font-family:sans-serif}\n.calc{background:#1e293b;padding:16px;border-radius:18px;width:260px}\n#d{width:100%;padding:14px;border:none;border-radius:12px;background:#0f172a;color:#fff;font-size:24px;text-align:right;box-sizing:border-box;margin-bottom:10px}\n.g{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}\nbutton{padding:14px;border:none;border-radius:10px;background:#334155;color:#fff;font-size:16px;font-weight:600;cursor:pointer}\n.op{background:#6366f1}.eq{background:#10b981;grid-column:span 2}.cl{background:#e11d48}\n</style></head><body>\n<div class="calc"><input id="d" readonly value="0"><div class="g">\n<button class="cl" onclick="clr()">C</button><button onclick="add('(')">(</button><button onclick="add(')')">)</button><button class="op" onclick="add('/')">÷</button>\n<button onclick="add('7')">7</button><button onclick="add('8')">8</button><button onclick="add('9')">9</button><button class="op" onclick="add('*')">×</button>\n<button onclick="add('4')">4</button><button onclick="add('5')">5</button><button onclick="add('6')">6</button><button class="op" onclick="add('-')">−</button>\n<button onclick="add('1')">1</button><button onclick="add('2')">2</button><button onclick="add('3')">3</button><button class="op" onclick="add('+')">+</button>\n<button onclick="add('0')">0</button><button onclick="add('.')">.</button><button class="eq" onclick="go()">=</button>\n</div></div>\n<script>\nconst d=document.getElementById('d');\nfunction add(v){if(d.value==='Error')d.value='0';d.value=d.value==='0'&&v!=='.'?v:d.value+v;}\nfunction clr(){d.value='0';}\nfunction go(){try{if(/^[0-9+\\-*/().]+$/.test(d.value))d.value=Function('return('+d.value+')')();}catch{d.value='Error';}}\n<\/script></body></html>\n\`\`\`\n\n${tone.end}`;
+      }
+
+      if (p.includes('to do') || p.includes('to-do') || p.includes('todo') || p.includes('daftar tugas')) {
+        return `${tone.hi}\n\nIni aplikasi **To-Do List** ringkas dengan tambah, centang selesai, dan hapus tugas. Klik **▶ Jalankan**!\n\n\`\`\`html\n<!DOCTYPE html>\n<html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">\n<style>\nbody{margin:0;background:#0f172a;color:#fff;font-family:sans-serif;display:flex;justify-content:center;padding:24px}\n.box{width:100%;max-width:340px;background:#1e293b;padding:18px;border-radius:16px}\n.row{display:flex;gap:8px;margin:12px 0}\ninput{flex:1;min-width:0;padding:9px;border-radius:10px;border:1px solid #334155;background:#0f172a;color:#fff}\nbutton{padding:9px 14px;border:none;border-radius:10px;background:#6366f1;color:#fff;font-weight:bold;cursor:pointer}\nli{display:flex;justify-content:space-between;align-items:center;padding:8px 10px;background:#0f172a;border-radius:9px;margin-top:6px;font-size:14px}\n.done{text-decoration:line-through;color:#64748b}\n.del{background:#e11d48;padding:4px 8px;font-size:12px}\n</style></head><body>\n<div class="box"><h3 style="margin:0">To-Do List</h3>\n<div class="row"><input id="t" placeholder="Tulis tugas..." onkeydown="if(event.key==='Enter')add()"><button onclick="add()">+</button></div>\n<ul id="l" style="list-style:none;padding:0;margin:0"></ul></div>\n<script>\nconst items=[];\nfunction render(){const l=document.getElementById('l');l.innerHTML='';items.forEach((it,i)=>{const li=document.createElement('li');const s=document.createElement('span');s.textContent=it.t;s.className=it.d?'done':'';s.style.cursor='pointer';s.onclick=()=>{it.d=!it.d;render();};const b=document.createElement('button');b.className='del';b.textContent='×';b.onclick=()=>{items.splice(i,1);render();};li.append(s,b);l.appendChild(li);});}\nfunction add(){const inp=document.getElementById('t');if(!inp.value.trim())return;items.push({t:inp.value.trim(),d:false});inp.value='';render();}\n<\/script></body></html>\n\`\`\`\n\n${tone.end}`;
+      }
+
+      if (p.includes('login')) {
+        return `${tone.hi}\n\nIni **Halaman Login** modern (tampilan demo, belum terhubung server). Klik **▶ Jalankan**!\n\n\`\`\`html\n<!DOCTYPE html>\n<html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">\n<style>\nbody{margin:0;background:linear-gradient(135deg,#0f172a,#1e1b4b);color:#fff;font-family:sans-serif;display:flex;align-items:center;justify-content:center;min-height:100vh}\nform{background:#111827;padding:28px;border-radius:18px;width:290px;border:1px solid #334155}\ninput{width:100%;padding:10px;border-radius:10px;border:1px solid #334155;background:#0f172a;color:#fff;margin:8px 0 12px;box-sizing:border-box}\nbutton{width:100%;padding:11px;border:none;border-radius:10px;background:#6366f1;color:#fff;font-weight:bold;cursor:pointer}\n</style></head><body>\n<form onsubmit="event.preventDefault();document.getElementById('m').textContent='Berhasil masuk sebagai '+document.getElementById('email').value;">\n<h2 style="margin:0 0 14px">Masuk</h2>\n<label>Email</label><input id="email" type="email" required placeholder="nama@email.com">\n<label>Password</label><input type="password" required placeholder="••••••••">\n<button type="submit">Login</button>\n<div id="m" style="margin-top:10px;font-size:12px;color:#34d399;text-align:center"></div>\n</form></body></html>\n\`\`\`\n\n${tone.end}`;
+      }
+
+      if (p.includes('python')) {
+        return `${tone.hi}\n\nIni contoh script **Python** sederhana untuk game tebak angka di terminal:\n\n\`\`\`python\nimport random\n\ntarget = random.randint(1, 100)\npercobaan = 0\nprint("Tebak angka 1 - 100!")\n\nwhile True:\n    tebakan = int(input("Tebakanmu: "))\n    percobaan += 1\n    if tebakan == target:\n        print(f"Benar! Selesai dalam {percobaan} percobaan.")\n        break\n    elif tebakan < target:\n        print("Terlalu kecil!")\n    else:\n        print("Terlalu besar!")\n\`\`\`\n\n${tone.end}`;
+      }
+
+      if (p.includes('dark')) {
+        return `${tone.hi}\n\nContoh toggle tema gelap/terang dengan HTML & JS:\n\n\`\`\`html\n<!DOCTYPE html>\n<html><head><meta charset="UTF-8"><style>\nbody{font-family:sans-serif;padding:40px;text-align:center;transition:.2s;background:#f8fafc;color:#0f172a}\nbody.dark{background:#0f172a;color:#f8fafc}\nbutton{padding:10px 18px;border:none;border-radius:10px;background:#6366f1;color:#fff;font-weight:bold;cursor:pointer}\n</style></head><body>\n<h2>Demo Dark Mode</h2>\n<button onclick="document.body.classList.toggle('dark')">Ganti Tema</button>\n</body></html>\n\`\`\`\n\n${tone.end}`;
+      }
+
+      if (p.includes('kode') || p.includes('coding') || p.includes('javascript') || p.includes('validasi')) {
+        return `${tone.hi}\n\nContoh fungsi JavaScript untuk validasi email:\n\n\`\`\`javascript\nfunction validasiEmail(email) {\n  const pola = /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/;\n  return pola.test(String(email).trim());\n}\n\nconsole.log(validasiEmail("nama@gmail.com")); // true\n\`\`\`\n\nKamu juga bisa minta **"kalkulator"**, **"to do list"**, **"halaman login"**, **"python"**, atau **"game snake"**!`;
+      }
+
+      // 4) Sapaan
+      if (/^(halo|hai|hi|hello|pagi|siang|sore|malam|assalamualaikum|tes|test|p)\b/.test(p)) {
+        return persona === 'profesional'
+          ? 'Halo! Selamat datang di NovaAI. Saya bisa membantu membuat kode game, aplikasi web mini, ide kreatif, maupun draf tulisan.'
+          : 'Halo! NovaAI siap bantu bikin **kode game** (Snake, Tic-Tac-Toe, Tebak Angka, Tangkap Bola), **kode web** (Kalkulator, To-Do List, Login), **Python**, **ide**, atau **cerita**. Mau coba yang mana?';
+      }
+
+      // 5) Ide
+      if (adaIde && p.includes('game')) {
+        return `${tone.hi}\n\n6 ide game seru yang gampang dibuat pemula:\n1. **Flappy Pixel** — Tap untuk melewati pipa, skor bertambah tiap lolos.\n2. **Memory Card Match** — Buka 2 kartu kembar dalam waktu secepat mungkin.\n3. **Endless Runner** — Karakter lari terus dan lompat melewati rintangan.\n4. **Kuis Cepat 10 Detik** — Pertanyaan trivia dengan timer dan streak skor.\n5. **Defense Menara Mini** — Pasang turret sederhana buat cegah musuh lewat.\n6. **Catch & Dodge** — Tangkap koin emas, hindari bom merah.\n\nMau langsung dibuatkan kodenya? Ketik **"game snake"**, **"game tic tac toe"**, **"game tebak angka"**, atau **"game tangkap bola"**!`;
+      }
+
+      // Permintaan membuat audio/video (kalau minta "konten" atau "ide", lanjut ke bagian ide)
+      const mintaMedia = /\b(mp3|mp4|audio|musik|lagu|suara|video)\b/.test(p) && !adaIde && !/konten|caption|cerita|puisi|email/.test(p);
+
+      if (!mintaMedia && (adaIde || /konten|tiktok|reels|bisnis|brand|caption/.test(p))) {
+        if (p.includes('brand')) {
+          return `${tone.hi}\n\nRekomendasi nama brand kedai kopi:\n1. **Seduh Pagi** — Hangat, simpel, mudah diingat.\n2. **Ruang Rasa** — Cocok untuk konsep estetik.\n3. **Kala Kopi** — Santai dan puitis.\n4. **Titik Temu** — Pas untuk anak muda.\n5. **Biji Cerita** — Punya storytelling lokal.\n6. **Teduh Kopi** — Kesan nyaman untuk nongkrong.\n7. **Sela Waktu** — Cocok untuk teman jeda.\n8. **Ampas Baik** — Nyeleneh dan gampang nempel.\n\n${tone.end}`;
+        }
+        if (p.includes('bisnis')) {
+          return `${tone.hi}\n\n5 ide bisnis sampingan modal kecil:\n1. **Jasa Desain / Edit Video** untuk UMKM.\n2. **Reseller / Dropship** produk harian niche tertentu.\n3. **Jasa Admin Medsos** toko lokal.\n4. **Produk Digital** (template Notion, planner PDF).\n5. **Pre-Order Snack** minim risiko.\n\n${tone.end}`;
+        }
+        if (p.includes('caption')) {
+          return `${tone.hi}\n\n3 opsi caption Instagram:\n1. "Pelan-pelan aja, yang penting tetap jalan."\n2. "Kopi sore, pikiran tenang, ide datang sendiri."\n3. "Bukan tentang paling cepat, tapi paling konsisten."\n\n${tone.end}`;
+        }
+        return `${tone.hi}\n\n5 ide konten pendek (30–45 detik):\n1. **Mitos vs Fakta** — Luruskan 1 salah kaprah.\n2. **3 Tools Gratis Favorit** — Rekam layar langsung.\n3. **Before & After** — Cara lama vs cara cepat.\n4. **Bikin Game 1 Menit** — Tunjukkan hasil game HTML buatan sendiri.\n5. **Mini Vlog Produktif** — Rutinitas singkat yang rapi.\n\n${tone.end}`;
+      }
+
+      // 6) Cerita & tulisan
+      if (p.includes('cerita') || p.includes('dongeng') || p.includes('puisi')) {
+        return `${tone.hi}\n\n**Lampu di Ujung Dermaga**\n\nSetiap sore, Arka selalu berjalan ke dermaga tua sambil membawa buku catatan kecil. Ia bukan sedang menunggu kapal besar, melainkan menunggu angin laut membawa ide baru untuk gambarnya.\n\nSuatu malam, sebuah botol kaca kecil terdampar di dekat kakinya. Di dalamnya terselip kertas bertuliskan: "Kalau kamu menemukan ini, jangan berhenti bermimpi—mulai dari langkah paling kecil hari ini."\n\nArka tersenyum, menutup bukunya, lalu berbalik pulang dengan semangat baru.\n\n${tone.end}`;
+      }
+
+      if (p.includes('email') || p.includes('lamaran') || p.includes('follow-up') || p.includes('cuti')) {
+        return `${tone.hi}\n\n**Subjek:** Follow-Up Lamaran Kerja — [Posisi]\n\nHalo Bapak/Ibu [Nama HRD],\n\nSemoga Bapak/Ibu dalam keadaan sehat. Saya ingin melakukan follow-up terkait lamaran/wawancara saya untuk posisi **[Posisi]** pada tanggal **[Tanggal]**.\n\nSaya sangat antusias dengan kesempatan ini dan siap memberikan kontribusi terbaik bagi tim. Apabila ada informasi tambahan yang diperlukan, saya siap mengirimkannya.\n\nTerima kasih atas waktu dan perhatiannya.\n\nSalam hangat,\n**[Nama Kamu]**\n\n${tone.end}`;
+      }
+
+      if (mintaMedia) {
+        return `${tone.hi}\n\nUntuk membuat **audio/musik** atau **video animasi**, buka menu **Studio Audio & Video** di sidebar kiri!\n\nDi sana kamu bisa langsung:\n- **Buat Video Animasi (MP4/WebM):** Tulis judul & subjudul, pilih gaya (Partikel Neon / Gelombang / Grid Retro), lalu klik **Rekam & Download (5 dtk)**.\n- **Buat Suara (Text-to-Speech):** Ketik kalimat apa pun untuk langsung dibacakan.\n- **Buat Melodi (.WAV):** Pilih mood (Santai, Ceria, Retro 8-bit, Dramatis) lalu putar atau download filenya.\n\n(Catatan: AI suara/video generatif penuh seperti Veo atau lagu vokal AI butuh server backend eksternal.)`;
+      }
+
+      if (p.includes('jadwal') || p.includes('rencana') || p.includes('harian') || p.includes('belajar') || p.includes('fokus')) {
+        return `${tone.hi}\n\nRekomendasi jadwal harian seimbang:\n1. **08.00 – 09.00:** Sarapan & tentukan 3 prioritas utama.\n2. **09.00 – 11.30:** Deep work (tugas paling berat).\n3. **11.30 – 13.00:** Istirahat & makan siang.\n4. **13.00 – 15.30:** Kerja ringan & diskusi.\n5. **15.30 – 17.30:** Selesaikan sisa tugas.\n6. **17.30 – 21.00:** Olahraga ringan, hobi, istirahat.\n\n${tone.end}`;
+      }
+
+      if (p.includes('siapa kamu') || p.includes('nama kamu')) {
+        return 'Aku **NovaAI**, asisten AI mandiri di web ini. Aku bisa buatin kode game (**Snake, Tic-Tac-Toe, Tebak Angka, Tangkap Bola**), aplikasi web (**Kalkulator, To-Do List, Login**), script **Python**, **ide game/bisnis/konten**, **cerita pendek**, **email**, sampai hitung matematika!';
+      }
+
+      return `${tone.hi}\n\nIni beberapa hal keren yang bisa langsung kamu coba sekarang:\n\n- **Game (bisa langsung dimainkan):** ketik \`game snake\`, \`game tic tac toe\`, \`game tebak angka\`, atau \`game tangkap bola\`\n- **Kode Web / App:** ketik \`kalkulator\`, \`to do list\`, \`halaman login\`, \`dark mode\`, atau \`python\`\n- **Ide & Tulisan:** ketik \`ide game\`, \`ide bisnis\`, \`ide konten\`, \`cerita pendek\`, \`caption\`, atau \`buat email\`\n- **Hitung cepat:** ketik \`125 * 8\`\n\n${tone.end}`;
+    }
+
+    function createChat(title = 'Obrolan Baru') {
+      const chat = { id: 'c_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6), title, updatedAt: Date.now(), messages: [] };
+      state.chats.unshift(chat);
+      state.activeChatId = chat.id;
+      saveStorage(STORAGE_KEY, state.chats);
+      renderHistory();
+      renderChat();
+      return chat;
+    }
+    function getActiveChat() {
+      return state.chats.find(c => c.id === state.activeChatId) || null;
+    }
+
+    function renderHistory() {
+      const q = el.searchHistory.value.trim().toLowerCase();
+      const filtered = state.chats.filter(c => c.title.toLowerCase().includes(q) || c.messages.some(m => m.text.toLowerCase().includes(q)));
+      if (!filtered.length) {
+        el.historyList.innerHTML = `<div class="history-empty">${q ? 'Tidak ada hasil pencarian' : 'Belum ada riwayat obrolan'}</div>`;
+        return;
+      }
+      el.historyList.innerHTML = filtered.map(c => `
+        <div class="history-item ${c.id === state.activeChatId ? 'active' : ''}" data-chat-id="${escapeHtml(c.id)}">
+          <div class="history-item-left">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+            <span class="history-title">${escapeHtml(c.title)}</span>
+          </div>
+          <button type="button" class="del-btn" data-delete-id="${escapeHtml(c.id)}" title="Hapus">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/></svg>
+          </button>
+        </div>
+      `).join('');
+
+      el.historyList.querySelectorAll('[data-chat-id]').forEach(row => {
+        row.addEventListener('click', e => {
+          if (e.target.closest('.del-btn')) return;
+          state.activeChatId = row.dataset.chatId;
+          renderHistory();
+          renderChat();
+          toggleMobileSidebar(false);
+        });
+      });
+      el.historyList.querySelectorAll('.del-btn').forEach(btn => {
+        btn.addEventListener('click', e => {
+          e.stopPropagation();
+          const id = btn.dataset.deleteId;
+          state.chats = state.chats.filter(c => c.id !== id);
+          if (state.activeChatId === id) state.activeChatId = state.chats[0]?.id || null;
+          saveStorage(STORAGE_KEY, state.chats);
+          renderHistory();
+          renderChat();
+          showToast('Obrolan dihapus');
+        });
+      });
+    }
+
+    function renderChat() {
+      const chat = getActiveChat();
+      if (!chat || !chat.messages.length) {
+        el.chatTitle.textContent = 'Obrolan Baru';
+        el.welcomeView.classList.remove('hidden');
+        el.messagesList.classList.remove('show');
+        el.messagesList.innerHTML = '';
+        return;
+      }
+      el.chatTitle.textContent = chat.title;
+      el.welcomeView.classList.add('hidden');
+      el.messagesList.classList.add('show');
+      el.messagesList.innerHTML = chat.messages.map((m, idx) => {
+        if (m.role === 'user') {
+          const files = (m.files || []).map(x => `<div class="chip"><span>📎 ${escapeHtml(x.name)}</span></div>`).join('');
+          return `<div class="msg-user-col"><div class="attach-list">${files}</div>${m.text ? `<div class="msg-user">${escapeHtml(m.text)}</div>` : ''}</div>`;
+        }
+        return `
+          <div class="msg-ai-row">
+            <div class="ai-avatar">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 3l1.9 5.8a2 2 0 0 0 1.3 1.3L21 12l-5.8 1.9a2 2 0 0 0-1.3 1.3L12 21l-1.9-5.8a2 2 0 0 0-1.3-1.3L3 12l5.8-1.9a2 2 0 0 0 1.3-1.3L12 3z"/></svg>
+            </div>
+            <div class="msg-ai-body">
+              <div class="msg-content">${formatMarkdown(m.text)}</div>
+              ${renderSources(m)}
+              <div class="msg-actions">
+                <button type="button" class="act-btn copy-msg-btn" data-idx="${idx}">Salin</button>
+                <button type="button" class="act-btn regen-msg-btn" data-idx="${idx}">Ulangi</button>
+                <button type="button" class="act-btn like-msg-btn ${m.liked ? 'liked' : ''}" data-idx="${idx}">${m.liked ? 'Disukai' : 'Suka'}</button>
+              </div>
+            </div>
+          </div>`;
+      }).join('');
+
+      el.messagesList.querySelectorAll('.copy-msg-btn').forEach(b => b.addEventListener('click', () => copyText(chat.messages[Number(b.dataset.idx)].text)));
+      el.messagesList.querySelectorAll('.copy-code-btn').forEach(b => b.addEventListener('click', () => copyText(decodeURIComponent(b.dataset.copyCode))));
+      el.messagesList.querySelectorAll('.run-code-btn').forEach(b => b.addEventListener('click', () => {
+        el.previewFrame.srcdoc = decodeURIComponent(b.dataset.runCode);
+        el.previewModal.classList.add('open');
+      }));
+      el.messagesList.querySelectorAll('.like-msg-btn').forEach(b => b.addEventListener('click', () => {
+        const msg = chat.messages[Number(b.dataset.idx)];
+        msg.liked = !msg.liked;
+        saveStorage(STORAGE_KEY, state.chats);
+        renderChat();
+        if (msg.liked) showToast('Terima kasih atas feedback-nya!');
+      }));
+      el.messagesList.querySelectorAll('.regen-msg-btn').forEach(b => b.addEventListener('click', () => {
+        if (state.isGenerating) return;
+        const idx = Number(b.dataset.idx);
+        const prev = chat.messages[idx - 1];
+        if (!prev || prev.role !== 'user') return;
+        if (idx !== chat.messages.length - 1) return showToast('Hanya jawaban terakhir yang bisa diulang');
+        chat.messages.splice(idx, 1);
+        renderChat();
+        streamAssistantReply(chat, prev.text);
+      }));
+      el.chatScroll.scrollTop = el.chatScroll.scrollHeight;
+    }
+
+    function sendMessage(rawText) {
+      const text = rawText.trim();
+      if ((!text && !pendingFiles.length) || state.isGenerating) return;
+      const label = text || pendingFiles[0].name;
+      const title = label.slice(0, 36) + (label.length > 36 ? '...' : '');
+      let chat = getActiveChat();
+      if (!chat) chat = createChat(title);
+      else if (!chat.messages.length) chat.title = title;
+      const msg = { role: 'user', text, ts: Date.now() };
+      if (pendingFiles.length) {
+        msg.files = pendingFiles.map(f => {
+          fileStore.set(f.id, f);
+          return { id: f.id, name: f.name };
+        });
+        pendingFiles = [];
+        renderAttachments();
+      }
+      chat.messages.push(msg);
+      saveStorage(STORAGE_KEY, state.chats);
+      el.promptInput.value = '';
+      autoResize();
+      updateCount();
+      renderHistory();
+      renderChat();
+      streamAssistantReply(chat, text);
+    }
+
+    function renderAttachments() {
+      el.attachList.innerHTML = pendingFiles.map((f, i) => `<div class="chip"><span>📎 ${escapeHtml(f.name)}</span><button type="button" data-i="${i}" title="Buang">✕</button></div>`).join('');
+      el.attachList.querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
+        pendingFiles.splice(Number(b.dataset.i), 1);
+        renderAttachments();
+      }));
+    }
+
+    function readFile(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result).split(',')[1] || '');
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function addFiles(list) {
+      for (const file of list) {
+        const isMedia = /^(image\/(png|jpeg|webp)|application\/pdf)$/.test(file.type);
+        const isText = /\.(txt|md|csv|json|js|py|html|css)$/i.test(file.name);
+        if (!isMedia && !isText) { showToast('Jenis file belum didukung'); continue; }
+        const total = pendingFiles.reduce((sum, f) => sum + f.size, 0);
+        if (total + file.size > MAX_TOTAL_BYTES) { showToast('Total file maksimal 10 MB'); continue; }
+        try {
+          pendingFiles.push({ id: 'f_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6), name: file.name || 'gambar.png', size: file.size, mime: isMedia ? file.type : 'text/plain', data: await readFile(file) });
+        } catch { showToast('Gagal membaca file'); }
+      }
+      renderAttachments();
+    }
+
+    function safeSources(chunks) {
+      const seen = new Map();
+      (chunks || []).forEach(c => {
+        const uri = c?.web?.uri;
+        if (uri && /^https?:\/\//i.test(uri)) seen.set(uri, c.web.title || 'Sumber');
+      });
+      return [...seen].slice(0, 6).map(([uri, title]) => ({ uri, title }));
+    }
+
+    function renderSources(m) {
+      let out = '';
+      if (m.sources?.length) out += '<div class="sources">' + m.sources.map(x => `<a href="${escapeHtml(x.uri)}" target="_blank" rel="noopener noreferrer">${escapeHtml(x.title)}</a>`).join('') + '</div>';
+      // Saran penelusuran dari Google (wajib ditampilkan saat memakai pencarian)
+      if (m.suggest) out += `<iframe class="suggest-frame" sandbox="allow-popups allow-popups-to-escape-sandbox" srcdoc="${escapeHtml('<base target=_blank>' + m.suggest)}"></iframe>`;
+      return out;
+    }
+
+    function updateApiBadge() {
+      const connected = state.apiConfig.provider === 'gemini' && state.apiConfig.key.trim().length > 0;
+      el.openApiBtn.classList.toggle('connected', connected);
+      el.apiLabel.textContent = connected ? 'AI Aktif' : 'Lokal';
+    }
+
+    async function fetchGeminiReply(chat, onText) {
+      const personaGuide = {
+        santai: 'Gunakan gaya bahasa Indonesia santai, akrab, dan mudah dipahami.',
+        profesional: 'Gunakan gaya bahasa Indonesia profesional, rapi, dan terstruktur.',
+        kreatif: 'Gunakan gaya bahasa kreatif, segar, dan penuh ide orisinal.',
+        kode: 'Fokus sebagai engineer/developer: kode bersih, komentar singkat, dan siap jalan.'
+      }[state.persona] || '';
+
+      const contents = chat.messages.slice(-16).map(m => {
+        const parts = [];
+        (m.files || []).forEach(x => {
+          const file = fileStore.get(x.id);
+          parts.push(file
+            ? { inline_data: { mime_type: file.mime, data: file.data } }
+            : { text: `[File "${x.name}" sudah tidak tersedia setelah halaman dimuat ulang]` });
+        });
+        if (m.text) parts.push({ text: m.text });
+        return { role: m.role === 'assistant' ? 'model' : 'user', parts };
+      });
+      while (contents.length && contents[0].role !== 'user') contents.shift();
+
+      const body = {
+        systemInstruction: { parts: [{ text: (state.apiConfig.sysPrompt || DEFAULT_SYS_PROMPT) + '\n' + personaGuide }] },
+        contents
+      };
+      if (webSearch) body.tools = [{ google_search: {} }];
+
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(state.apiConfig.model)}:streamGenerateContent?alt=sse`;
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': state.apiConfig.key.trim() },
+        body: JSON.stringify(body)
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data?.error?.message || `HTTP ${res.status}`);
+      }
+
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      const result = { text: '', sources: [], suggest: '' };
+      let buffer = '';
+      const handle = block => {
+        const json = block.split(/\r?\n/).filter(l => l.startsWith('data:')).map(l => l.slice(5).trim()).join('');
+        if (!json) return;
+        const data = JSON.parse(json);
+        if (data.error) throw new Error(data.error.message);
+        const cand = data.candidates?.[0];
+        result.text += (cand?.content?.parts || []).filter(p => !p.thought).map(p => p.text || '').join('');
+        const g = cand?.groundingMetadata;
+        if (g?.groundingChunks) result.sources = safeSources(g.groundingChunks);
+        if (g?.searchEntryPoint?.renderedContent) result.suggest = g.searchEntryPoint.renderedContent;
+        if (result.text) onText(result.text);
+      };
+      try {
+        while (true) {
+          const { value, done } = await reader.read();
+          buffer += decoder.decode(value || new Uint8Array(), { stream: !done });
+          const blocks = buffer.split(/\r?\n\r?\n/);
+          buffer = blocks.pop();
+          blocks.forEach(handle);
+          if (done) break;
+        }
+        if (buffer.trim()) handle(buffer);
+      } catch (err) {
+        if (!result.text) throw err;
+        result.text += `\n\n*(Jawaban terputus: ${err.message})*`;
+      }
+      if (!result.text.trim()) throw new Error('Respons AI kosong.');
+      return result;
+    }
+
+    function showPartial(chat, typing, text) {
+      if (state.activeChatId !== chat.id) return;
+      if (!typing.isConnected) el.messagesList.appendChild(typing);
+      const box = el.chatScroll;
+      const nearBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
+      typing.querySelector('.msg-content').innerHTML = formatMarkdown(text);
+      if (nearBottom) box.scrollTop = box.scrollHeight;
+    }
+
+    function commitReply(chat, typing, reply) {
+      typing.remove();
+      chat.messages.push({ role: 'assistant', ts: Date.now(), liked: false, ...reply });
+      saveStorage(STORAGE_KEY, state.chats);
+      state.isGenerating = false;
+      el.sendBtn.disabled = false;
+      renderChat();
+    }
+
+    function finishStreaming(chat, typing, replyFull) {
+      const out = typing.querySelector('.msg-content');
+      let i = 0;
+      clearInterval(typingTimer);
+      typingTimer = setInterval(() => {
+        i += Math.max(6, Math.floor(Math.random() * 14));
+        if (i >= replyFull.length) {
+          clearInterval(typingTimer);
+          commitReply(chat, typing, { text: replyFull });
+          return;
+        }
+        if (state.activeChatId === chat.id) {
+          if (!typing.isConnected) el.messagesList.appendChild(typing);
+          out.innerHTML = formatMarkdown(replyFull.slice(0, i));
+          el.chatScroll.scrollTop = el.chatScroll.scrollHeight;
+        }
+      }, 16);
+    }
+
+    async function streamAssistantReply(chat, promptText) {
+      state.isGenerating = true;
+      el.sendBtn.disabled = true;
+
+      const typing = document.createElement('div');
+      typing.className = 'msg-ai-row';
+      typing.innerHTML = `<div class="ai-avatar"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 3l1.9 5.8a2 2 0 0 0 1.3 1.3L21 12l-5.8 1.9a2 2 0 0 0-1.3 1.3L12 21l-1.9-5.8a2 2 0 0 0-1.3-1.3L3 12l5.8-1.9a2 2 0 0 0 1.3-1.3L12 3z"/></svg></div><div class="msg-ai-body"><div class="msg-content"><span class="dots"><span class="dot"></span><span class="dot"></span><span class="dot"></span></span></div></div>`;
+      el.messagesList.appendChild(typing);
+      el.chatScroll.scrollTop = el.chatScroll.scrollHeight;
+
+      if (state.apiConfig.provider === 'gemini' && state.apiConfig.key.trim()) {
+        try {
+          commitReply(chat, typing, await fetchGeminiReply(chat, text => showPartial(chat, typing, text)));
+        } catch (err) {
+          finishStreaming(chat, typing, `Gagal terhubung ke Gemini API (**${err.message}**).\n\nCek kembali API key di tombol **AI Aktif / Lokal** di pojok kanan atas, atau pastikan koneksi internet aktif.`);
+        }
+        return;
+      }
+
+      const last = chat.messages[chat.messages.length - 1];
+      const replyFull = last?.files?.length
+        ? 'Untuk membaca foto atau file, aktifkan **Gemini API** dulu lewat tombol **Lokal** di pojok kanan atas.'
+        : generateAIResponse(promptText, state.persona);
+      setTimeout(() => finishStreaming(chat, typing, replyFull), 260);
+    }
+
+    function renderTemplates() {
+      const cats = ['Semua', ...new Set(TEMPLATES.map(t => t.cat))];
+      el.templateTabs.innerHTML = cats.map(c => `<button type="button" class="tab-btn ${c === state.activeTemplateCat ? 'active' : ''}" data-cat="${escapeHtml(c)}">${escapeHtml(c)}</button>`).join('');
+      const list = state.activeTemplateCat === 'Semua' ? TEMPLATES : TEMPLATES.filter(t => t.cat === state.activeTemplateCat);
+      el.templateCards.innerHTML = list.map(t => `<button type="button" class="tpl-card" data-prompt="${escapeHtml(t.prompt)}"><div class="tpl-cat">${escapeHtml(t.cat)}</div><div class="tpl-title">${escapeHtml(t.title)}</div><div class="tpl-prompt">${escapeHtml(t.prompt)}</div></button>`).join('');
+      el.templateTabs.querySelectorAll('.tab-btn').forEach(b => b.addEventListener('click', () => { state.activeTemplateCat = b.dataset.cat; renderTemplates(); }));
+      el.templateCards.querySelectorAll('.tpl-card').forEach(b => b.addEventListener('click', () => {
+        el.promptInput.value = b.dataset.prompt;
+        autoResize();
+        updateCount();
+        el.studioModal.classList.remove('open');
+        el.promptInput.focus();
+      }));
+    }
+
+    function applyTheme(theme) {
+      document.documentElement.setAttribute('data-theme', theme);
+      el.iconSun.classList.toggle('hidden', theme !== 'dark');
+      el.iconMoon.classList.toggle('hidden', theme === 'dark');
+    }
+    function toggleMobileSidebar(open) {
+      el.sidebar.classList.toggle('open', open);
+      el.sidebarBackdrop.classList.toggle('open', open);
+    }
+    function autoResize() {
+      el.promptInput.style.height = 'auto';
+      el.promptInput.style.height = Math.min(el.promptInput.scrollHeight, 130) + 'px';
+    }
+    function updateCount() { el.charCount.textContent = `${el.promptInput.value.length} karakter`; }
+
+    el.openSidebarBtn.addEventListener('click', () => toggleMobileSidebar(true));
+    el.closeSidebarBtn.addEventListener('click', () => toggleMobileSidebar(false));
+    el.sidebarBackdrop.addEventListener('click', () => toggleMobileSidebar(false));
+    el.newChatBtn.addEventListener('click', () => { if (!state.isGenerating) { createChat(); toggleMobileSidebar(false); el.promptInput.focus(); } });
+    el.searchHistory.addEventListener('input', renderHistory);
+    el.personaSelect.addEventListener('change', () => { state.persona = el.personaSelect.value; showToast(`Mode: ${el.personaSelect.options[el.personaSelect.selectedIndex].text.replace('Mode: ', '')}`); });
+    el.themeToggle.addEventListener('click', () => {
+      const next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+      applyTheme(next);
+      saveStorage(THEME_KEY, next);
+    });
+    el.composerForm.addEventListener('submit', e => { e.preventDefault(); sendMessage(el.promptInput.value); });
+    el.sendBtn.addEventListener('click', e => { e.preventDefault(); sendMessage(el.promptInput.value); });
+    el.promptInput.addEventListener('input', () => { autoResize(); updateCount(); });
+    el.promptInput.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); sendMessage(el.promptInput.value); } });
+
+    el.openStudioBtn.addEventListener('click', () => { renderTemplates(); el.studioModal.classList.add('open'); toggleMobileSidebar(false); });
+    el.quickTemplateBtn.addEventListener('click', () => { renderTemplates(); el.studioModal.classList.add('open'); });
+    el.closeStudioBtn.addEventListener('click', () => el.studioModal.classList.remove('open'));
+    el.studioModal.addEventListener('click', e => { if (e.target === el.studioModal) el.studioModal.classList.remove('open'); });
+
+    function closePreview() { el.previewModal.classList.remove('open'); el.previewFrame.srcdoc = ''; }
+    el.closePreviewBtn.addEventListener('click', closePreview);
+    el.previewModal.addEventListener('click', e => { if (e.target === el.previewModal) closePreview(); });
+    el.infoBtn.addEventListener('click', () => el.infoModal.classList.add('open'));
+    el.okInfoBtn.addEventListener('click', () => el.infoModal.classList.remove('open'));
+    el.infoModal.addEventListener('click', e => { if (e.target === el.infoModal) el.infoModal.classList.remove('open'); });
+
+    el.clearAllBtn.addEventListener('click', () => {
+      if (!state.chats.length) return showToast('Riwayat sudah kosong');
+      state.pendingConfirmAction = () => {
+        state.chats = [];
+        state.activeChatId = null;
+        saveStorage(STORAGE_KEY, []);
+        renderHistory();
+        renderChat();
+        showToast('Semua obrolan dihapus');
+      };
+      el.confirmModal.classList.add('open');
+    });
+    el.cancelConfirmBtn.addEventListener('click', () => el.confirmModal.classList.remove('open'));
+    el.doConfirmBtn.addEventListener('click', () => { if (state.pendingConfirmAction) state.pendingConfirmAction(); el.confirmModal.classList.remove('open'); });
+    el.confirmModal.addEventListener('click', e => { if (e.target === el.confirmModal) el.confirmModal.classList.remove('open'); });
+
+    function syncApiModalFields() {
+      el.aiProvider.value = state.apiConfig.provider;
+      el.geminiKey.value = state.apiConfig.key;
+      el.geminiModel.value = state.apiConfig.model;
+      el.systemPrompt.value = state.apiConfig.sysPrompt || DEFAULT_SYS_PROMPT;
+      el.geminiFields.classList.toggle('hidden', el.aiProvider.value !== 'gemini');
+    }
+
+    el.openApiBtn.addEventListener('click', () => { syncApiModalFields(); el.apiModal.classList.add('open'); });
+    el.closeApiBtn.addEventListener('click', () => el.apiModal.classList.remove('open'));
+    el.apiModal.addEventListener('click', e => { if (e.target === el.apiModal) el.apiModal.classList.remove('open'); });
+    el.aiProvider.addEventListener('change', () => el.geminiFields.classList.toggle('hidden', el.aiProvider.value !== 'gemini'));
+    el.clearKeyBtn.addEventListener('click', () => {
+      state.apiConfig = { provider: 'local', key: '', model: DEFAULT_MODEL, sysPrompt: DEFAULT_SYS_PROMPT };
+      saveStorage(API_KEY_STORE, state.apiConfig);
+      syncApiModalFields();
+      updateApiBadge();
+      showToast('API key dihapus, kembali ke mode Lokal');
+    });
+    el.saveApiBtn.addEventListener('click', () => {
+      const provider = el.aiProvider.value;
+      const key = el.geminiKey.value.trim();
+      if (provider === 'gemini' && !key) return showToast('Masukkan Gemini API Key dulu');
+      state.apiConfig = { provider, key, model: el.geminiModel.value, sysPrompt: el.systemPrompt.value.trim() || DEFAULT_SYS_PROMPT };
+      saveStorage(API_KEY_STORE, state.apiConfig);
+      updateApiBadge();
+      el.apiModal.classList.remove('open');
+      showToast(provider === 'gemini' ? 'Gemini API aktif!' : 'Mode Lokal aktif');
+    });
+
+    el.attachBtn.addEventListener('click', () => el.fileInput.click());
+    el.fileInput.addEventListener('change', async () => {
+      await addFiles([...el.fileInput.files]);
+      el.fileInput.value = '';
+    });
+    el.promptInput.addEventListener('paste', e => {
+      const files = [...(e.clipboardData?.files || [])];
+      if (files.length) { e.preventDefault(); addFiles(files); }
+    });
+    el.webBtn.addEventListener('click', () => {
+      webSearch = !webSearch;
+      el.webBtn.classList.toggle('on', webSearch);
+      el.webBtn.setAttribute('aria-pressed', webSearch);
+      const active = state.apiConfig.provider === 'gemini' && state.apiConfig.key;
+      showToast(!webSearch ? 'Cari internet: mati' : active ? 'Cari internet: aktif' : 'Butuh mode Gemini dulu');
+    });
+
+    // --- Studio Audio & Video ---
+    const mediaModal = document.getElementById('mediaModal');
+    const openMediaBtn = document.getElementById('openMediaBtn');
+    const closeMediaBtn = document.getElementById('closeMediaBtn');
+    const panelVideo = document.getElementById('panelVideo');
+    const panelAudio = document.getElementById('panelAudio');
+    const videoCanvas = document.getElementById('videoCanvas');
+    const vidTitle = document.getElementById('vidTitle');
+    const vidSub = document.getElementById('vidSub');
+    const vidStyle = document.getElementById('vidStyle');
+    const recordVidBtn = document.getElementById('recordVidBtn');
+    const vidStatus = document.getElementById('vidStatus');
+    const ttsText = document.getElementById('ttsText');
+    const speakBtn = document.getElementById('speakBtn');
+    const stopSpeakBtn = document.getElementById('stopSpeakBtn');
+    const musicMood = document.getElementById('musicMood');
+    const playMusicBtn = document.getElementById('playMusicBtn');
+    const dlMusicBtn = document.getElementById('dlMusicBtn');
+
+    let vidRaf = null;
+    let vidTick = 0;
+    let isRecording = false;
+    let audioCtx = null;
+    const particles = Array.from({ length: 42 }, () => ({
+      x: Math.random() * 640,
+      y: Math.random() * 360,
+      vx: (Math.random() - 0.5) * 2.2,
+      vy: (Math.random() - 0.5) * 2.2,
+      r: Math.random() * 3 + 1.5
+    }));
+
+    function drawVideoFrame() {
+      const ctx = videoCanvas.getContext('2d');
+      const w = videoCanvas.width, h = videoCanvas.height;
+      vidTick += 0.03;
+      const style = vidStyle.value;
+
+      if (style === 'wave') {
+        const g = ctx.createLinearGradient(0, 0, w, h);
+        g.addColorStop(0, '#0f172a');
+        g.addColorStop(0.5, '#1e1b4b');
+        g.addColorStop(1, '#311042');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, w, h);
+        for (let l = 0; l < 3; l++) {
+          ctx.beginPath();
+          ctx.moveTo(0, h);
+          for (let x = 0; x <= w + 12; x += 12) {
+            ctx.lineTo(x, h * (0.58 + l * 0.1) + Math.sin(x * 0.015 + vidTick * 2 + l) * (20 - l * 4));
+          }
+          ctx.lineTo(w, h);
+          ctx.closePath();
+          ctx.fillStyle = l === 0 ? 'rgba(99,102,241,0.35)' : l === 1 ? 'rgba(139,92,246,0.32)' : 'rgba(217,70,239,0.28)';
+          ctx.fill();
+        }
+      } else if (style === 'retro') {
+        ctx.fillStyle = '#090717';
+        ctx.fillRect(0, 0, w, h);
+        ctx.strokeStyle = 'rgba(236,72,153,0.45)';
+        ctx.lineWidth = 1.2;
+        const offset = (vidTick * 40) % 22;
+        for (let y = h * 0.55; y < h; y += 22) {
+          ctx.beginPath(); ctx.moveTo(0, y + offset); ctx.lineTo(w, y + offset); ctx.stroke();
+        }
+        for (let x = -w; x < w * 2; x += 64) {
+          ctx.beginPath(); ctx.moveTo(w / 2, h * 0.5); ctx.lineTo(x, h); ctx.stroke();
+        }
+        const sg = ctx.createLinearGradient(0, 60, 0, 175);
+        sg.addColorStop(0, '#fbbf24'); sg.addColorStop(1, '#ec4899');
+        ctx.fillStyle = sg;
+        ctx.beginPath(); ctx.arc(w / 2, h * 0.5, 58, Math.PI, 0); ctx.fill();
+      } else {
+        ctx.fillStyle = '#0b0f19';
+        ctx.fillRect(0, 0, w, h);
+        particles.forEach(p => {
+          p.x = (p.x + p.vx + w) % w;
+          p.y = (p.y + p.vy + h) % h;
+          ctx.fillStyle = 'rgba(129,140,248,0.85)';
+          ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
+        });
+        for (let i = 0; i < particles.length; i++) {
+          for (let j = i + 1; j < particles.length; j++) {
+            const dist = Math.hypot(particles[i].x - particles[j].x, particles[i].y - particles[j].y);
+            if (dist < 85) {
+              ctx.strokeStyle = `rgba(99,102,241,${(1 - dist / 85) * 0.35})`;
+              ctx.beginPath(); ctx.moveTo(particles[i].x, particles[i].y); ctx.lineTo(particles[j].x, particles[j].y); ctx.stroke();
+            }
+          }
+        }
+      }
+
+      const scale = 1 + Math.sin(vidTick * 1.8) * 0.025;
+      ctx.save();
+      ctx.translate(w / 2, h / 2 - 12);
+      ctx.scale(scale, scale);
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 42px system-ui, sans-serif';
+      ctx.fillText((vidTitle.value || 'NovaAI').slice(0, 28), 0, 0, w - 40);
+      ctx.restore();
+
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#cbd5e1';
+      ctx.font = '500 18px system-ui, sans-serif';
+      ctx.fillText(vidSub.value.slice(0, 48), w / 2, h / 2 + 28, w - 40);
+
+      vidRaf = requestAnimationFrame(drawVideoFrame);
+    }
+
+    function startVidPreview() {
+      cancelAnimationFrame(vidRaf);
+      drawVideoFrame();
+    }
+    function stopVidPreview() {
+      if (isRecording) return;
+      cancelAnimationFrame(vidRaf);
+      vidRaf = null;
+    }
+    function closeMedia() {
+      mediaModal.classList.remove('open');
+      stopVidPreview();
+      if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+    }
+
+    openMediaBtn.addEventListener('click', () => {
+      mediaModal.classList.add('open');
+      toggleMobileSidebar(false);
+      if (panelVideo.classList.contains('active')) startVidPreview();
+    });
+    closeMediaBtn.addEventListener('click', closeMedia);
+    mediaModal.addEventListener('click', e => { if (e.target === mediaModal) closeMedia(); });
+
+    mediaModal.querySelectorAll('[data-mtab]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        mediaModal.querySelectorAll('[data-mtab]').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        const isVid = btn.dataset.mtab === 'video';
+        panelVideo.classList.toggle('active', isVid);
+        panelAudio.classList.toggle('active', !isVid);
+        if (isVid) startVidPreview(); else stopVidPreview();
+      });
+    });
+
+    function downloadBlob(blob, name) {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = name;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 5000);
+    }
+
+    recordVidBtn.addEventListener('click', () => {
+      if (!videoCanvas.captureStream || typeof MediaRecorder === 'undefined') {
+        vidStatus.textContent = 'Browser ini belum mendukung perekaman video canvas.';
+        return;
+      }
+      const stream = videoCanvas.captureStream(30);
+      const mime = ['video/mp4', 'video/webm;codecs=vp9', 'video/webm'].find(t => MediaRecorder.isTypeSupported(t)) || '';
+      const recorder = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
+      const chunks = [];
+      recorder.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
+      recorder.onstop = () => {
+        const type = recorder.mimeType || mime || 'video/webm';
+        const ext = type.includes('mp4') ? 'mp4' : 'webm';
+        downloadBlob(new Blob(chunks, { type }), `novaai-video.${ext}`);
+        isRecording = false;
+        recordVidBtn.disabled = false;
+        vidStatus.textContent = `Selesai! Video di-download sebagai novaai-video.${ext}`;
+        showToast('Video berhasil dibuat!');
+        if (!mediaModal.classList.contains('open')) stopVidPreview();
+      };
+      isRecording = true;
+      recordVidBtn.disabled = true;
+      vidStatus.textContent = 'Merekam video animasi 5 detik...';
+      recorder.start();
+      setTimeout(() => recorder.stop(), 5000);
+    });
+
+    speakBtn.addEventListener('click', () => {
+      if (!('speechSynthesis' in window)) return showToast('Browser tidak mendukung suara');
+      window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(ttsText.value.trim() || 'Halo dari NovaAI');
+      u.lang = 'id-ID';
+      window.speechSynthesis.speak(u);
+      showToast('Membacakan teks...');
+    });
+    stopSpeakBtn.addEventListener('click', () => {
+      if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+    });
+
+    function getMoodNotes(mood) {
+      if (mood === 'happy') return { freqs: [261.63, 329.63, 392, 523.25, 392, 440, 523.25, 659.25], step: 0.28, type: 'triangle' };
+      if (mood === 'retro') return { freqs: [330, 392, 523, 392, 440, 587, 523, 659], step: 0.22, type: 'square' };
+      if (mood === 'epic') return { freqs: [146.83, 174.61, 220, 293.66, 220, 261.63, 293.66, 349.23], step: 0.52, type: 'sawtooth' };
+      return { freqs: [220, 261.63, 329.63, 293.66, 246.94, 293.66, 329.63, 392], step: 0.5, type: 'sine' };
+    }
+
+    function scheduleMelody(ctx, mood, start, volume) {
+      const { freqs, step, type } = getMoodNotes(mood);
+      freqs.forEach((f, i) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        const t = start + i * step;
+        osc.type = type;
+        osc.frequency.value = f;
+        gain.gain.setValueAtTime(0.001, t);
+        gain.gain.exponentialRampToValueAtTime(volume, t + 0.04);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + step);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(t);
+        osc.stop(t + step + 0.02);
+      });
+    }
+
+    playMusicBtn.addEventListener('click', () => {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return showToast('Browser tidak mendukung Web Audio');
+      if (audioCtx) audioCtx.close();
+      audioCtx = new AudioCtx();
+      scheduleMelody(audioCtx, musicMood.value, audioCtx.currentTime, 0.18);
+      showToast('Memutar melodi...');
+    });
+
+    function audioBufferToWav(buffer) {
+      const length = buffer.length * 2 + 44;
+      const out = new ArrayBuffer(length);
+      const view = new DataView(out);
+      const writeStr = (off, str) => { for (let i = 0; i < str.length; i++) view.setUint8(off + i, str.charCodeAt(i)); };
+      writeStr(0, 'RIFF'); view.setUint32(4, length - 8, true); writeStr(8, 'WAVE');
+      writeStr(12, 'fmt '); view.setUint32(16, 16, true); view.setUint16(20, 1, true);
+      view.setUint16(22, 1, true); view.setUint32(24, buffer.sampleRate, true);
+      view.setUint32(28, buffer.sampleRate * 2, true); view.setUint16(32, 2, true);
+      view.setUint16(34, 16, true); writeStr(36, 'data'); view.setUint32(40, buffer.length * 2, true);
+      const ch = buffer.getChannelData(0);
+      for (let i = 0, pos = 44; i < buffer.length; i++, pos += 2) {
+        const s = Math.max(-1, Math.min(1, ch[i]));
+        view.setInt16(pos, s < 0 ? s * 0x8000 : s * 0x7FFF, true);
+      }
+      return new Blob([out], { type: 'audio/wav' });
+    }
+
+    dlMusicBtn.addEventListener('click', async () => {
+      const OfflineCtx = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+      if (!OfflineCtx) return showToast('Browser tidak mendukung export WAV');
+      const { freqs, step } = getMoodNotes(musicMood.value);
+      const ctx = new OfflineCtx(1, Math.ceil(44100 * (freqs.length * step + 0.3)), 44100);
+      scheduleMelody(ctx, musicMood.value, 0, 0.22);
+      const wav = audioBufferToWav(await ctx.startRendering());
+      downloadBlob(wav, `novaai-${musicMood.value}.wav`);
+      showToast('Audio (.wav) berhasil di-download!');
+    });
+
+    // --- Mulai aplikasi ---
+    const savedApi = loadStorage(API_KEY_STORE, null);
+    if (savedApi && typeof savedApi === 'object') state.apiConfig = { ...state.apiConfig, ...savedApi };
+    if (!MODELS.includes(state.apiConfig.model)) state.apiConfig.model = DEFAULT_MODEL;
+    updateApiBadge();
+    applyTheme(loadStorage(THEME_KEY, 'dark'));
+    const saved = loadStorage(STORAGE_KEY, []);
+    if (Array.isArray(saved) && saved.length) { state.chats = saved; state.activeChatId = saved[0].id; }
+    renderHistory();
+    renderChat();
+  </script>
+</body>
+</html>
